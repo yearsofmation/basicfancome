@@ -1,0 +1,41 @@
+# ベーシックファンカム Fly.io 本番設定（準備済み・未デプロイ）
+# app名はFly.io上で一意。basicfancome が取られていたら別名に変える。
+app = "basicfancome"
+primary_region = "nrt" # 東京
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "3000"
+  DATABASE_PATH = "/data/basicfancome.sqlite"
+  # 独自ドメイン接続後に https://basicfancome.com へ変更する
+  APP_URL = "https://basicfancome.fly.dev"
+  # Stripe実キーを secrets に設定したら "stripe" へ変更する。それまではモック決済
+  PAYMENT_MODE = "mock"
+  TRUST_PROXY = "1"
+
+# SQLiteを置く永続ボリューム。先に作成する:
+#   fly volumes create basicfancome_data --region nrt --size 1
+[[mounts]]
+  source = "basicfancome_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "off" # Webhookを受けるので常時起動
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

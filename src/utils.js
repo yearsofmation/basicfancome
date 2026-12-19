@@ -1,0 +1,169 @@
+'use strict';
+
+const crypto = require('node:crypto');
+
+const CATEGORIES = [
+  '学生',
+  'シングルマザー',
+  'アーティスト',
+  'ただ何もしたくない人',
+  'プログラマー',
+  'ゲーム開発者',
+  '個人事業主',
+  'その他',
+];
+
+const REPORT_CATEGORIES = [
+  '返金',
+  '不正利用の疑い',
+  'なりすまし報告',
+  '未成年の課金について',
+  'その他',
+];
+
+const SNS_SERVICES = [
+  { key: 'x', label: 'X', hosts: ['x.com', 'twitter.com'] },
+  { key: 'youtube', label: 'YouTube', hosts: ['youtube.com', 'www.youtube.com', 'youtu.be'] },
+  { key: 'twitch', label: 'Twitch', hosts: ['twitch.tv', 'www.twitch.tv'] },
+  { key: 'instagram', label: 'Instagram', hosts: ['instagram.com', 'www.instagram.com'] },
+];
+
+const MIN_AMOUNT = 100;
+const MAX_AMOUNT = 1_000_000;
+const FEE_RATE = 0.15;
+const HOLD_DAYS = 3;
+
+function splitFee(amount) {
+  const feeAmount = Math.round(amount * FEE_RATE);
+  return { feeAmount, creatorAmount: amount - feeAmount };
+}
+
+function validateAmount(value) {
+  const amount = Number(value);
+  if (!Number.isInteger(amount) || amount < MIN_AMOUNT || amount > MAX_AMOUNT) {
+    throw new Error(`金額は¥${MIN_AMOUNT.toLocaleString('ja-JP')}から¥${MAX_AMOUNT.toLocaleString('ja-JP')}の整数で入力してください。`);
+  }
+  return amount;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function formatYen(value) {
+  return `¥${Number(value || 0).toLocaleString('ja-JP')}`;
+}
+
+function formatDate(value) {
+  if (!value) return '';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('ja-JP', {
+    year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo',
+  }).format(date);
+}
+
+function addDays(date, days) {
+  return new Date(new Date(date).getTime() + days * 24 * 60 * 60 * 1000);
+}
+
+function randomToken(bytes = 32) {
+  return crypto.randomBytes(bytes).toString('base64url');
+}
+
+function hashToken(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex');
+}
+
+function hashIdentifier(value) {
+  return crypto.createHash('sha256').update(String(value).trim().toLowerCase()).digest('hex');
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  return `scrypt:${salt.toString('base64url')}:${derived.toString('base64url')}`;
+}
+
+function verifyPassword(password, stored) {
+  try {
+    const [scheme, saltText, hashText] = String(stored).split(':');
+    if (scheme !== 'scrypt' || !saltText || !hashText) return false;
+    const expected = Buffer.from(hashText, 'base64url');
+    const actual = crypto.scryptSync(String(password), Buffer.from(saltText, 'base64url'), expected.length);
+    return crypto.timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
+
+function cleanText(value, maxLength) {
+  return String(value ?? '').trim().slice(0, maxLength);
+}
+
+function parseLinks(body) {
+  const links = [];
+  for (const service of SNS_SERVICES) {
+    const raw = cleanText(body[`link_${service.key}`], 500);
+    if (!raw) continue;
+    let url;
+    try {
+      url = new URL(raw);
+    } catch {
+      throw new Error(`${service.label}のURL形式が正しくありません。`);
+    }
+    if (url.protocol !== 'https:' || !service.hosts.includes(url.hostname.toLowerCase())) {
+      throw new Error(`${service.label}の正しいURLを入力してください。`);
+    }
+    links.push({ service: service.label, key: service.key, url: url.toString() });
+  }
+  return links;
+}
+
+function parseStoredLinks(raw) {
+  try {
+    const parsed = JSON.parse(raw || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((link) => link && typeof link.service === 'string' && typeof link.url === 'string')
+      .map((link) => ({ service: link.service, key: link.key || '', url: link.url }));
+  } catch {
+    return [];
+  }
+}
+
+function supportAvailability(support, now = new Date()) {
+  if (!support || support.status !== 'confirmed') return support?.status || 'pending';
+  return new Date(support.available_at).getTime() <= now.getTime() ? 'available' : 'holding';
+}
+
+module.exports = {
+  CATEGORIES,
+  REPORT_CATEGORIES,
+  SNS_SERVICES,
+  MIN_AMOUNT,
+  MAX_AMOUNT,
+  FEE_RATE,
+  HOLD_DAYS,
+  splitFee,
+  validateAmount,
+  escapeHtml,
+  formatYen,
+  formatDate,
+  addDays,
+  randomToken,
+  hashToken,
+  hashIdentifier,
+  hashPassword,
+  verifyPassword,
+  cleanText,
+  parseLinks,
+  parseStoredLinks,
+  supportAvailability,
+};

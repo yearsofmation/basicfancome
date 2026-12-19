@@ -1,0 +1,165 @@
+'use strict';
+
+const Stripe = require('stripe');
+const { get, run } = require('./db');
+
+const requestedMode = (process.env.PAYMENT_MODE || 'auto').toLowerCase();
+const secretKey = process.env.STRIPE_SECRET_KEY || '';
+const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY || '';
+const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || '';
+
+if (!['auto', 'mock', 'stripe'].includes(requestedMode)) {
+  throw new Error('PAYMENT_MODE must be auto, mock, or stripe.');
+}
+if (requestedMode === 'stripe' && !secretKey) {
+  throw new Error('PAYMENT_MODE=stripe requires STRIPE_SECRET_KEY.');
+}
+
+const paymentMode = requestedMode === 'mock' || (requestedMode === 'auto' && !secretKey) ? 'mock' : 'stripe';
+const stripe = paymentMode === 'stripe' ? new Stripe(secretKey) : null;
+const stripeKeyMode = secretKey.startsWith('sk_test_') ? 'test' : secretKey.startsWith('sk_live_') ? 'live' : paymentMode === 'mock' ? 'mock' : 'unknown';
+
+function appUrl(req) {
+  const configured = (process.env.APP_URL || '').replace(/\/$/, '');
+  if (configured) return configured;
+  const protocol = req?.protocol || 'http';
+  const host = req?.get ? req.get('host') : 'localhost:3000';
+  return `${protocol}://${host}`;
+}
+
+function syncAccount(account) {
+  if (!account?.id) return;
+  run(
+    `UPDATE users SET
+       stripe_charges_enabled = ?,
+       stripe_payouts_enabled = ?,
+       stripe_details_submitted = ?,
+       updated_at = CURRENT_TIMESTAMP
+     WHERE stripe_account_id = ?`,
+    account.charges_enabled ? 1 : 0,
+    account.payouts_enabled ? 1 : 0,
+    account.details_submitted ? 1 : 0,
+    account.id,
+  );
+}
+
+async function createConnectAccount(user) {
+  if (!stripe) return null;
+  if (user.stripe_account_id) {
+    const existing = await stripe.accounts.retrieve(user.stripe_account_id);
+    syncAccount(existing);
+    return existing;
+  }
+  const account = await stripe.accounts.create({
+    type: 'express',
+    country: 'JP',
+    email: user.email,
+    business_type: 'individual',
+    capabilities: {
+      card_payments: { requested: true },
+      transfers: { requested: true },
+    },
+    metadata: { basicfancome_user_id: String(user.id) },
+  });
+  run(
+    'UPDATE users SET stripe_account_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+    account.id,
+    user.id,
+  );
+  syncAccount(account);
+  return account;
+}
+
+async function createOnboardingLink(user, req) {
+  const account = await createConnectAccount(user);
+  const base = appUrl(req);
+  return stripe.accountLinks.create({
+    account: account.id,
+    refresh_url: `${base}/connect/refresh`,
+    return_url: `${base}/connect/return`,
+    type: 'account_onboarding',
+  });
+}
+
+async function refreshConnectAccount(user) {
+  if (!stripe || !user.stripe_account_id) return user;
+  const account = await stripe.accounts.retrieve(user.stripe_account_id);
+  syncAccount(account);
+  return get('SELECT * FROM users WHERE id = ?', user.id);
+}
+
+async function createExpressDashboardLink(user) {
+  if (!stripe || !user.stripe_account_id) throw new Error('Stripe受け取り設定が未完了です。');
+  return stripe.accounts.createLoginLink(user.stripe_account_id);
+}
+
+async function createTipCheckout({ req, support, page, creatorUser, checkoutToken }) {
+  if (!stripe) throw new Error('Stripeが設定されていません。');
+  if (!creatorUser.stripe_account_id) throw new Error('受け取り側のStripe設定が未完了です。');
+  const base = appUrl(req);
+  const session = await stripe.checkout.sessions.create(
+    {
+      mode: 'payment',
+      locale: 'ja',
+      payment_method_types: ['card'],
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: 'jpy',
+            unit_amount: support.amount,
+            product_data: {
+              name: `${page.name}への支援`,
+              description: '対価を約束しない一回の支援です。',
+              metadata: { basicfancome_page_id: String(page.id) },
+            },
+          },
+        },
+      ],
+      metadata: {
+        basicfancome_support_id: String(support.id),
+      },
+      payment_intent_data: {
+        application_fee_amount: support.fee_amount,
+        description: `ベーシックファンカム支援 #${support.id}`,
+        metadata: {
+          basicfancome_support_id: String(support.id),
+          basicfancome_page_id: String(page.id),
+        },
+      },
+      success_url: `${base}/support/success?support_id=${support.id}&token=${encodeURIComponent(checkoutToken)}&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${base}/support/cancel?support_id=${support.id}&token=${encodeURIComponent(checkoutToken)}`,
+      expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
+    },
+    { stripeAccount: creatorUser.stripe_account_id },
+  );
+  run(
+    `UPDATE supports SET stripe_checkout_session_id = ?, stripe_account_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+    session.id,
+    creatorUser.stripe_account_id,
+    support.id,
+  );
+  return session;
+}
+
+function constructWebhookEvent(rawBody, signature) {
+  if (!stripe) throw new Error('Stripeが設定されていません。');
+  if (!webhookSecret) throw new Error('STRIPE_WEBHOOK_SECRETが設定されていません。');
+  return stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
+}
+
+module.exports = {
+  paymentMode,
+  stripeKeyMode,
+  stripe,
+  publishableKeyConfigured: Boolean(publishableKey),
+  webhookConfigured: Boolean(webhookSecret),
+  appUrl,
+  syncAccount,
+  createConnectAccount,
+  createOnboardingLink,
+  refreshConnectAccount,
+  createExpressDashboardLink,
+  createTipCheckout,
+  constructWebhookEvent,
+};

@@ -1,0 +1,46 @@
+# ベーシックファンカム: main へ push したら Fly.io へ自動デプロイ
+#
+# 事前準備（GitHub リポジトリ側）:
+#   Settings > Secrets and variables > Actions に
+#   FLY_API_TOKEN （Fly.io のデプロイトークン）を登録しておくこと。
+#
+# ボリュームについて:
+#   fly.toml は /data に basicfancome_data ボリュームをマウントする。
+#   下のステップで「無ければ作成する」ので初回デプロイでも自動で用意される
+#   （手動で作る場合は: flyctl volumes create basicfancome_data --region nrt --size 1）。
+
+name: Fly Deploy
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: fly-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Fly.io
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      # ボリュームが無ければ作成する（冪等：既にあれば何もしない）
+      - name: Ensure volume exists
+        run: |
+          if flyctl volumes list --app basicfancome --json | grep -q '"basicfancome_data"'; then
+            echo "Volume basicfancome_data already exists. Skipping."
+          else
+            flyctl volumes create basicfancome_data --region nrt --size 1 --app basicfancome --yes
+          fi
+
+      - name: Deploy
+        run: flyctl deploy --remote-only --app basicfancome

@@ -1,0 +1,64 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'basicfancome-webhook-'));
+process.env.DATABASE_PATH = path.join(tempDir, 'webhook.sqlite');
+process.env.PAYMENT_MODE = 'stripe';
+process.env.STRIPE_SECRET_KEY = 'sk_test_1234567890';
+process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_1234567890';
+process.env.APP_URL = 'http://localhost:3000';
+
+const { get, run } = require('../src/db');
+const { handleStripeEvent } = require('../src/server');
+const { hashToken } = require('../src/utils');
+
+test.after(() => {
+  fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+test('checkout.session.completed confirms a support and starts the 3-day hold', () => {
+  const user = run(
+    `INSERT INTO users(email, password_hash, display_name, agreed_terms_at, adult_confirmed_at, stripe_account_id, stripe_charges_enabled)
+     VALUES ('webhook@example.com', 'unused', 'Webhook User', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'acct_test_123', 1)`,
+  );
+  const page = run(
+    `INSERT INTO pages(user_id, name, tagline, activity, bio, category)
+     VALUES (?, 'Webhook Page', 'test', 'testing', 'bio', 'その他')`,
+    Number(user.lastInsertRowid),
+  );
+  const support = run(
+    `INSERT INTO supports(page_id, supporter_name, supporter_key, amount, fee_amount, creator_amount, status, payment_mode, checkout_token_hash, stripe_checkout_session_id, stripe_account_id)
+     VALUES (?, 'Supporter', 'anon:test', 2000, 300, 1700, 'pending', 'stripe', ?, 'cs_test_123', 'acct_test_123')`,
+    Number(page.lastInsertRowid),
+    hashToken('checkout-token'),
+  );
+  const supportId = Number(support.lastInsertRowid);
+
+  handleStripeEvent({
+    id: 'evt_test_123',
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        id: 'cs_test_123',
+        payment_status: 'paid',
+        payment_intent: 'pi_test_123',
+        customer_details: { email: 'supporter@example.com' },
+        metadata: { basicfancome_support_id: String(supportId) },
+      },
+    },
+  });
+
+  const saved = get('SELECT * FROM supports WHERE id = ?', supportId);
+  assert.equal(saved.status, 'confirmed');
+  assert.equal(saved.stripe_payment_intent_id, 'pi_test_123');
+  assert.ok(saved.confirmed_at);
+  assert.ok(saved.available_at);
+  assert.equal(new Date(saved.available_at).getTime() - new Date(saved.confirmed_at).getTime(), 3 * 24 * 60 * 60 * 1000);
+  assert.match(saved.supporter_key, /^email:/);
+  assert.equal(saved.supporter_key.includes('supporter@example.com'), false);
+});
