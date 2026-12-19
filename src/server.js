@@ -75,7 +75,7 @@ app.use(express.json({ limit: '100kb' }));
 app.use('/public', express.static(path.join(__dirname, '..', 'public'), { maxAge: '7d', immutable: false }));
 app.get('/styles.css', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'styles.css')));
 app.get('/app.js', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'app.js')));
-app.get('/icon.webp', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'icon.webp')));
+app.get('/icon.svg', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'icon.svg')));
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');

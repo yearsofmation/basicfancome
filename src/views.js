@@ -29,14 +29,14 @@ function layout({ title, user, csrfToken, flash, paymentMode, stripeKeyMode, con
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${e(title)} | ベーシックファンカム</title>
   <meta name="description" content="金額は支援者が決める、一回だけの投げ銭プラットフォーム。">
-  <link rel="icon" href="/icon.webp" type="image/webp">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
   <header class="site-header">
     <a class="brand" href="/">
-      <img src="/icon.webp" alt="" width="42" height="42">
+      <img src="/icon.svg" alt="" width="42" height="42">
       <span>ベーシックファンカム</span>
     </a>
     <nav>
