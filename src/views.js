@@ -240,6 +240,25 @@ function pageForm({ csrfToken, page = null, values = {} }) {
       </fieldset>
       <button class="button primary wide" type="submit">${page ? '保存する' : 'ページを作る'}</button>
     </form>
+    ${page ? `<div class="danger-zone">
+      <h2>ページの削除</h2>
+      <p class="muted">このページを削除すると、公開ページ、近況の投稿、支援の記録も一緒に消えます。元には戻せません。</p>
+      <a class="button danger wide" href="/pages/${page.id}/delete">このページを削除する</a>
+    </div>` : ''}
+  </section>`;
+}
+
+function pageDeleteConfirm({ csrfToken, page }) {
+  return `<section class="form-shell">
+    <p class="eyebrow">DELETE PAGE</p>
+    <h1>ページを削除しますか？</h1>
+    <p>「${e(page.name)}」を削除します。公開ページは見られなくなり、このページの近況の投稿と支援の記録も一緒に消えます。削除は取り消せません。</p>
+    <p class="muted">すでに入金された支援そのものはStripe側の処理であり、この操作で返金は行われません。</p>
+    <form method="post" action="/pages/${page.id}/delete" class="stack-form">
+      ${csrfField(csrfToken)}
+      <button class="button danger wide" type="submit">削除する</button>
+    </form>
+    <p><a href="/pages/${page.id}/edit">編集に戻る</a></p>
   </section>`;
 }
 
@@ -380,6 +399,7 @@ module.exports = {
   publicPage,
   authPage,
   pageForm,
+  pageDeleteConfirm,
   dashboard,
   reportForm,
   mockCheckout,

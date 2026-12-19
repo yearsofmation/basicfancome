@@ -60,6 +60,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 1rem clamp(1rem, 3vw, 2rem) 4
 .button.secondary { background: white; color: var(--ink); border-color: var(--line); }
 .button.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
 .button.wide { width: 100%; }
+.button.danger { background: var(--danger); color: white; }
+.button.danger:hover { background: #912018; }
+
+.danger-zone { margin-top: 2rem; border-top: 1px solid var(--line); padding-top: 1.2rem; }
+.danger-zone h2 { color: var(--danger); font-size: 1.05rem; }
 
 .panel {
   background: var(--panel); border: 1px solid var(--line); border-radius: 24px;

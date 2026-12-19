@@ -554,6 +554,34 @@ app.post('/pages/:id/edit', requireCsrf, requireAuth, (req, res, next) => {
   }
 });
 
+app.get('/pages/:id/delete', requireAuth, (req, res, next) => {
+  const page = getPageWithStats(req.params.id);
+  if (!page || Number(page.user_id) !== Number(req.user.id)) {
+    const error = new Error('削除できるページが見つかりませんでした。');
+    error.status = 404;
+    return next(error);
+  }
+  return render(req, res, 'ページを削除', views.pageDeleteConfirm({ csrfToken: req.csrfToken, page }));
+});
+
+app.post('/pages/:id/delete', requireCsrf, requireAuth, (req, res, next) => {
+  try {
+    const page = get('SELECT * FROM pages WHERE id = ?', Number(req.params.id));
+    if (!page || Number(page.user_id) !== Number(req.user.id)) {
+      const error = new Error('削除できるページが見つかりませんでした。');
+      error.status = 404;
+      throw error;
+    }
+    // posts/supports は pages への外部キー ON DELETE CASCADE で一緒に消え、
+    // reports.page_id は ON DELETE SET NULL で報告本文だけが残る（db.js のスキーマ定義どおり）。
+    run('DELETE FROM pages WHERE id = ? AND user_id = ?', page.id, req.user.id);
+    setFlash(res, 'ページを削除しました。');
+    return res.redirect('/dashboard');
+  } catch (error) {
+    return next(error);
+  }
+});
+
 app.post('/pages/:id/posts', requireCsrf, requireAuth, (req, res, next) => {
   try {
     const page = get('SELECT * FROM pages WHERE id = ?', Number(req.params.id));
