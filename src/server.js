@@ -250,6 +250,49 @@ function listPages({ q = '', category = '' } = {}) {
   return query(`${pageStatsSql()} ${where} ORDER BY total_received DESC, p.id ASC`, ...params).map(hydratePage);
 }
 
+// 「今日」は日本時間（JST）の暦日で区切る。confirmed_at は UTC の ISO 文字列で
+// 保存されているため、JST の当日 00:00〜翌日 00:00 を UTC に直して範囲比較する。
+function jstTodayRange(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(now);
+  const pick = (type) => (parts.find((part) => part.type === type) || {}).value || '';
+  const start = new Date(`${pick('year')}-${pick('month')}-${pick('day')}T00:00:00+09:00`);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return { start: start.toISOString(), end: end.toISOString() };
+}
+
+// 今日のランキング：確定済み・表示可の支援を、表示名（ニックネーム、なければ匿名）
+// ごとに合計し、金額の大きい順に上位10件。同名は同一人物として合算する。
+function dailyRanking() {
+  const { start, end } = jstTodayRange();
+  return query(
+    `SELECT COALESCE(MAX(supporter_name), '匿名') AS display_name,
+            SUM(amount) AS total_amount,
+            COUNT(*) AS support_count
+     FROM supports
+     WHERE status = 'confirmed' AND show_in_ranking = 1 AND confirmed_at >= ? AND confirmed_at < ?
+     GROUP BY COALESCE(LOWER(TRIM(supporter_name)), '')
+     ORDER BY total_amount DESC, MIN(id) ASC
+     LIMIT 10`,
+    start,
+    end,
+  );
+}
+
+// 過去最高額ランキング：全期間で1回の支援額が大きい順に上位10件。
+function biggestSupports() {
+  return query(
+    `SELECT supports.supporter_name, supports.amount, supports.confirmed_at,
+            pages.id AS page_id, pages.name AS page_name
+     FROM supports
+     JOIN pages ON pages.id = supports.page_id
+     WHERE supports.status = 'confirmed' AND supports.show_in_ranking = 1
+     ORDER BY supports.amount DESC, supports.id ASC
+     LIMIT 10`,
+  );
+}
+
 function createSession(res, userId) {
   const token = randomToken(32);
   const expires = addDays(new Date(), SESSION_DAYS);
@@ -407,7 +450,13 @@ app.get('/healthz', (req, res) => res.json({
 app.get('/', (req, res) => {
   const q = cleanText(req.query.q, 80);
   const category = CATEGORIES.includes(req.query.category) ? req.query.category : '';
-  render(req, res, 'ページを探す', views.home({ pages: listPages({ q, category }), queryText: q, category }));
+  render(req, res, 'ページを探す', views.home({
+    pages: listPages({ q, category }),
+    queryText: q,
+    category,
+    dailyRanking: dailyRanking(),
+    biggestSupports: biggestSupports(),
+  }));
 });
 
 app.get('/register', (req, res) => {
@@ -513,6 +562,12 @@ app.get('/pages/:id', (req, res, next) => {
      WHERE page_id = ? AND status = 'confirmed' ORDER BY id DESC LIMIT 20`,
     page.id,
   );
+  const supportMessages = query(
+    `SELECT supporter_name, message, amount, confirmed_at, created_at FROM supports
+     WHERE page_id = ? AND status = 'confirmed' AND message IS NOT NULL AND TRIM(message) <> ''
+     ORDER BY id DESC LIMIT 20`,
+    page.id,
+  );
   const creator = get('SELECT * FROM users WHERE id = ?', page.user_id);
   const paymentReady = stripeService.paymentMode === 'mock' || Boolean(creator?.stripe_account_id && creator?.stripe_charges_enabled);
   const reason = stripeService.paymentMode === 'stripe' && !paymentReady ? 'このページはStripeの受け取り設定が完了するまで支援を受けられません。' : '';
@@ -520,6 +575,7 @@ app.get('/pages/:id', (req, res, next) => {
     page,
     posts,
     recentSupports,
+    supportMessages,
     user: req.user,
     isOwner: Number(req.recognizedOwnerId) === Number(page.user_id),
     csrfToken: req.csrfToken,
@@ -621,17 +677,22 @@ app.post('/pages/:id/support', requireCsrf, rateLimit('support', 30, 60 * 60 * 1
       }
     }
 
-    const supporterName = cleanText(req.body.supporterName, 40) || null;
-    const message = cleanText(req.body.message, 300) || null;
+    const supporterName = cleanText(req.body.supporterName, 30) || null;
+    const message = cleanText(req.body.message, 200) || null;
+    // ランキング表示はデフォルト可。チェックを外した支援はランキングに載せない。
+    // 名前・メッセージ・表示可否はこの時点で supports に保存され、Stripe 経由でも
+    // webhook の確定処理がこれらの列を上書きしないため、そのまま残る。
+    const showInRanking = req.body.showInRanking === 'true' ? 1 : 0;
     const supporterKey = supporterName ? `name:${supporterName.toLowerCase()}` : `anon:${crypto.randomUUID()}`;
     const checkoutToken = randomToken(32);
     const result = run(
-      `INSERT INTO supports(page_id, supporter_name, supporter_key, message, amount, fee_amount, creator_amount, status, payment_mode, checkout_token_hash, stripe_account_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+      `INSERT INTO supports(page_id, supporter_name, supporter_key, message, show_in_ranking, amount, fee_amount, creator_amount, status, payment_mode, checkout_token_hash, stripe_account_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
       page.id,
       supporterName,
       supporterKey,
       message,
+      showInRanking,
       amount,
       feeAmount,
       creatorAmount,

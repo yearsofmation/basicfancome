@@ -69,6 +69,17 @@ function formatDate(value) {
   }).format(date);
 }
 
+function formatDateOnly(value) {
+  if (!value) return '';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('ja-JP', {
+    year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Tokyo',
+  }).formatToParts(date);
+  const pick = (type) => (parts.find((part) => part.type === type) || {}).value || '';
+  return `${pick('year')}/${pick('month')}/${pick('day')}`;
+}
+
 function addDays(date, days) {
   return new Date(new Date(date).getTime() + days * 24 * 60 * 60 * 1000);
 }
@@ -156,6 +167,7 @@ module.exports = {
   escapeHtml,
   formatYen,
   formatDate,
+  formatDateOnly,
   addDays,
   randomToken,
   hashToken,

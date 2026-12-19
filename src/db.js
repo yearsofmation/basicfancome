@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS supports (
   supporter_name TEXT,
   supporter_key TEXT NOT NULL,
   message TEXT,
+  show_in_ranking INTEGER NOT NULL DEFAULT 1,
   amount INTEGER NOT NULL,
   fee_amount INTEGER NOT NULL,
   creator_amount INTEGER NOT NULL,
@@ -104,6 +105,13 @@ CREATE TABLE IF NOT EXISTS reports (
 );
 CREATE INDEX IF NOT EXISTS idx_reports_created ON reports(id DESC);
 `);
+
+// 既存DBへの移行：CREATE TABLE IF NOT EXISTS では既存テーブルに列が増えないため、
+// 不足している列だけを ALTER TABLE で足す（既存行は DEFAULT 値で埋まる）。
+const supportColumnNames = db.prepare('PRAGMA table_info(supports)').all().map((column) => column.name);
+if (!supportColumnNames.includes('show_in_ranking')) {
+  db.exec('ALTER TABLE supports ADD COLUMN show_in_ranking INTEGER NOT NULL DEFAULT 1');
+}
 
 function query(sql, ...params) {
   return db.prepare(sql).all(...params);

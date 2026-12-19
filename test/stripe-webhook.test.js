@@ -62,3 +62,42 @@ test('checkout.session.completed confirms a support and starts the 3-day hold', 
   assert.match(saved.supporter_key, /^email:/);
   assert.equal(saved.supporter_key.includes('supporter@example.com'), false);
 });
+
+test('webhook confirmation keeps the nickname, message, and ranking opt-out stored at checkout time', () => {
+  const user = run(
+    `INSERT INTO users(email, password_hash, display_name, agreed_terms_at, adult_confirmed_at, stripe_account_id, stripe_charges_enabled)
+     VALUES ('webhook2@example.com', 'unused', 'Webhook User 2', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'acct_test_456', 1)`,
+  );
+  const page = run(
+    `INSERT INTO pages(user_id, name, tagline, activity, bio, category)
+     VALUES (?, 'Webhook Page 2', 'test', 'testing', 'bio', 'その他')`,
+    Number(user.lastInsertRowid),
+  );
+  const support = run(
+    `INSERT INTO supports(page_id, supporter_name, supporter_key, message, show_in_ranking, amount, fee_amount, creator_amount, status, payment_mode, checkout_token_hash, stripe_checkout_session_id, stripe_account_id)
+     VALUES (?, 'ニックネーム', 'name:ニックネーム', '応援メッセージです', 0, 3000, 450, 2550, 'pending', 'stripe', ?, 'cs_test_456', 'acct_test_456')`,
+    Number(page.lastInsertRowid),
+    hashToken('checkout-token-2'),
+  );
+  const supportId = Number(support.lastInsertRowid);
+
+  handleStripeEvent({
+    id: 'evt_test_456',
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        id: 'cs_test_456',
+        payment_status: 'paid',
+        payment_intent: 'pi_test_456',
+        customer_details: { email: 'someone@example.com' },
+        metadata: { basicfancome_support_id: String(supportId) },
+      },
+    },
+  });
+
+  const saved = get('SELECT * FROM supports WHERE id = ?', supportId);
+  assert.equal(saved.status, 'confirmed');
+  assert.equal(saved.supporter_name, 'ニックネーム');
+  assert.equal(saved.message, '応援メッセージです');
+  assert.equal(saved.show_in_ranking, 0);
+});

@@ -7,6 +7,7 @@ const {
   escapeHtml: e,
   formatYen,
   formatDate,
+  formatDateOnly,
   supportAvailability,
 } = require('./utils');
 
@@ -88,7 +89,30 @@ function creatorCard(page) {
   </article>`;
 }
 
-function home({ pages, queryText, category }) {
+function rankingSection(dailyRanking, biggestSupports) {
+  const dailyRows = dailyRanking.length
+    ? `<ol class="ranking-list">${dailyRanking.map((row, index) => `<li><span class="rank">${index + 1}</span><span class="rank-name">${e(row.display_name)}</span><span class="rank-amount">${formatYen(row.total_amount)}</span></li>`).join('')}</ol>`
+    : '<p class="muted">まだ今日の投げ銭はありません</p>';
+  const biggestRows = biggestSupports.length
+    ? `<ol class="ranking-list">${biggestSupports.map((row, index) => `<li><span class="rank">${index + 1}</span><span class="rank-name">${e(row.supporter_name || '匿名')}</span><span class="rank-amount">${formatYen(row.amount)}</span><span class="rank-meta">→ <a href="/pages/${e(row.page_id)}">${e(row.page_name)}</a>（${e(formatDateOnly(row.confirmed_at))}）</span></li>`).join('')}</ol>`
+    : '<p class="muted">まだ記録がありません</p>';
+  return `
+  <section class="panel rankings">
+    <div class="section-heading"><div><p class="eyebrow">RANKING</p><h2>投げ銭ランキング</h2></div></div>
+    <div class="ranking-columns">
+      <section>
+        <h3>今日のランキング</h3>
+        ${dailyRows}
+      </section>
+      <section>
+        <h3>過去最高額ランキング</h3>
+        ${biggestRows}
+      </section>
+    </div>
+  </section>`;
+}
+
+function home({ pages, queryText, category, dailyRanking = [], biggestSupports = [] }) {
   const options = ['すべて', ...CATEGORIES].map((item) => {
     const value = item === 'すべて' ? '' : item;
     const selected = (category || '') === value ? ' selected' : '';
@@ -124,6 +148,8 @@ function home({ pages, queryText, category }) {
     ${pages.length ? pages.map(creatorCard).join('') : '<div class="empty">まだ条件に合うページがありません。</div>'}
   </section>
 
+  ${rankingSection(dailyRanking, biggestSupports)}
+
   <section class="panel how-it-works">
     <h2>支援の流れ</h2>
     <ol>
@@ -139,7 +165,7 @@ function linkList(links) {
   return `<div class="sns-links">${links.map((link) => `<a href="${e(link.url)}" target="_blank" rel="noopener noreferrer">${e(link.service)}</a>`).join('')}</div>`;
 }
 
-function publicPage({ page, posts, recentSupports, user, isOwner: isOwnerOverride, csrfToken, paymentReady, paymentUnavailableReason }) {
+function publicPage({ page, posts, recentSupports, supportMessages = [], user, isOwner: isOwnerOverride, csrfToken, paymentReady, paymentUnavailableReason }) {
   const isOwner = typeof isOwnerOverride === 'boolean'
     ? isOwnerOverride
     : user && Number(user.id) === Number(page.user_id);
@@ -156,8 +182,9 @@ function publicPage({ page, posts, recentSupports, user, isOwner: isOwnerOverrid
             <div><dt>受ける人へ（85%）</dt><dd id="creator-share">¥0</dd></div>
             <div><dt>運営手数料（15%）</dt><dd id="platform-fee">¥0</dd></div>
           </dl>
-          <label>表示名（任意）<input name="supporterName" maxlength="40" autocomplete="name" placeholder="ページに残る名前"></label>
-          <label>メッセージ（任意）<textarea name="message" maxlength="300" rows="3" placeholder="応援のひとこと"></textarea></label>
+          <label>ニックネーム（任意）<input name="supporterName" maxlength="30" autocomplete="name" placeholder="ランキングやページに残る名前"></label>
+          <label>応援メッセージ（任意）<textarea name="message" maxlength="200" rows="3" placeholder="応援のひとこと"></textarea></label>
+          <label class="check"><input type="checkbox" name="showInRanking" value="true" checked> ランキングに名前と金額を表示する</label>
           <label class="check"><input type="checkbox" name="confirmedAdult" value="true" required> 18歳以上です</label>
           <p class="fine-print">支援は贈与であり、物品・サービス・特典などの対価は約束されません。金額をよく確認してください。</p>
           <button class="button primary wide" type="submit">支援へ進む</button>
@@ -190,6 +217,10 @@ function publicPage({ page, posts, recentSupports, user, isOwner: isOwnerOverrid
         ${supportPanel}
       </aside>
     </div>
+    ${supportMessages.length ? `<section class="panel">
+      <h2>応援メッセージ</h2>
+      <ul class="support-list">${supportMessages.map((support) => `<li><div><strong>${e(support.supporter_name || '匿名')}</strong> <span class="support-amount">${formatYen(support.amount)}</span><time>${e(formatDateOnly(support.confirmed_at || support.created_at))}</time></div><p>${e(support.message)}</p></li>`).join('')}</ul>
+    </section>` : ''}
     <section class="panel">
       <h2>最近の支援</h2>
       ${recentSupports.length ? `<ul class="support-list">${recentSupports.map((support) => `<li><div><strong>${e(support.supporter_name || '匿名の支援者')}</strong><time>${e(formatDate(support.confirmed_at || support.created_at))}</time></div>${support.message ? `<p>${e(support.message)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="muted">まだ支援の記録はありません。</p>'}
