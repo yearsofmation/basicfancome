@@ -207,12 +207,25 @@ function publicPage({ page, posts, recentSupports, supportMessages = [], user, i
           ${csrfField(csrfToken)}
           <label>${e(t('supportAmount'))}<input id="support-amount" name="amount" type="number" min="100" max="1000000" step="1" required placeholder="${e(t('amountPlaceholder'))}"></label>
           <div class="quick-amounts" aria-label="${e(t('quickAmountsLabel'))}">
-            ${[500, 1000, 3000, 10000].map((amount) => `<button type="button" data-amount="${amount}">¥${amount.toLocaleString(lang === 'en' ? 'en-US' : 'ja-JP')}</button>`).join('')}
+            ${[500, 1000, 3000, 5000, 10000].map((amount) => `<button type="button" data-amount="${amount}">¥${amount.toLocaleString(lang === 'en' ? 'en-US' : 'ja-JP')}</button>`).join('')}
           </div>
           <dl class="breakdown">
             <div><dt>${e(t('toCreator'))}</dt><dd id="creator-share">¥0</dd></div>
             <div><dt>${e(t('platformFee'))}</dt><dd id="platform-fee">¥0</dd></div>
           </dl>
+          <div class="support-confirm">
+            <h3>${e(t('supportConfirmTitle'))}</h3>
+            <p class="confirm-line">${e(t('supportConfirmTo'))}${lang === 'en' ? ': ' : '：'}<strong>${e(page.name)}</strong></p>
+            <p class="confirm-amount">${e(t('supportConfirmAmount'))}${lang === 'en' ? ': ' : '：'}<strong id="confirm-amount-display">¥0</strong></p>
+            <div id="confirm-checkbox-row" hidden>
+              <label class="check"><input type="checkbox" id="confirm-amount-check" name="amountConfirmed" value="true"> ${e(t('confirmCheckedLabel'))}</label>
+              <p class="fine-print">${e(t('confirmCheckboxNote'))}</p>
+            </div>
+            <div id="confirm-reentry-row" hidden>
+              <label>${e(t('amountReentryLabel'))}<input id="amount-reentry" name="amountReentry" type="number" min="100" max="1000000" step="1" inputmode="numeric" data-mismatch-message="${e(t('amountReentryMismatch'))}"></label>
+              <p class="fine-print">${e(t('amountReentryNote'))}</p>
+            </div>
+          </div>
           <label>${e(t('nickname'))}<input name="supporterName" maxlength="30" autocomplete="name" placeholder="${e(t('nicknamePlaceholder'))}"></label>
           <label>${e(t('supportMessage'))}<textarea name="message" maxlength="200" rows="3" placeholder="${e(t('supportMessagePlaceholder'))}"></textarea></label>
           <label class="check"><input type="checkbox" name="showInRanking" value="true" checked> ${e(t('showInRanking'))}</label>
@@ -395,6 +408,7 @@ function reportForm({ csrfToken, supportId = '', pageId = '', lang = 'ja' }) {
     <p class="eyebrow">${e(t('reportEyebrow'))}</p>
     <h1>${e(t('reportTitle'))}</h1>
     <p class="muted">${e(t('reportNote'))}</p>
+    <p class="notice">${e(t('reportMistakeNote'))}</p>
     <form method="post" action="/reports" class="stack-form">
       ${csrfField(csrfToken)}
       <label>${e(t('reportCategory'))}<select name="category" required>${REPORT_CATEGORIES.map((category) => `<option value="${e(category)}">${e(reportCategoryLabel(category, lang))}</option>`).join('')}</select></label>

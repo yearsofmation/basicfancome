@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { makeT, normalizeLang, translateMessage, categoryLabel } = require('../src/i18n');
+const { makeT, normalizeLang, translateMessage, categoryLabel, reportCategoryLabel } = require('../src/i18n');
 const views = require('../src/views');
 
 test('normalizeLang accepts only ja/en and defaults to ja', () => {
@@ -34,6 +34,38 @@ test('server messages translate only in English mode', () => {
   );
   // User-generated content passes through untouched.
   assert.equal(translateMessage('en', '猫のページ'), '猫のページ');
+});
+
+test('mistaken-tip report category and guidance render in both languages', () => {
+  assert.equal(reportCategoryLabel('誤送金（金額の間違い）', 'en'), 'Mistaken tip (wrong amount)');
+  assert.equal(reportCategoryLabel('誤送金（金額の間違い）', 'ja'), '誤送金（金額の間違い）');
+  const ja = views.reportForm({ csrfToken: 'x', lang: 'ja' });
+  assert.match(ja, /誤送金（金額の間違い）/);
+  assert.match(ja, /決済手数料相当額（3\.6%）/);
+  assert.match(ja, /14日間/);
+  const en = views.reportForm({ csrfToken: 'x', lang: 'en' });
+  assert.match(en, /Mistaken tip \(wrong amount\)/);
+  assert.match(en, /payment processing fee \(3\.6%\)/);
+  assert.match(en, /14 days/);
+});
+
+test('support form carries the mistaken-tip confirmation guards in both languages', () => {
+  const page = {
+    id: 7, name: 'テストページ', user_id: 99, color: '#0f766e', category: 'その他',
+    tagline: 'tagline', activity: 'activity', bio: 'bio', links: [],
+    supporter_count: 0, support_count: 0, total_received: 0,
+  };
+  const base = {
+    page, posts: [], recentSupports: [], supportMessages: [], user: null,
+    csrfToken: 'x', paymentReady: true, paymentUnavailableReason: '',
+  };
+  const ja = views.publicPage({ ...base, lang: 'ja' });
+  assert.match(ja, /金額と送り先を確認しました/);
+  assert.match(ja, /data-amount="5000"/);
+  assert.match(ja, /name="amountReentry"/);
+  const en = views.publicPage({ ...base, lang: 'en' });
+  assert.match(en, /I checked the amount and the recipient/);
+  assert.match(en, /data-amount="5000"/);
 });
 
 test('category values stay Japanese while labels translate', () => {

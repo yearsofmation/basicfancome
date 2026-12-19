@@ -24,6 +24,7 @@ const {
   MAX_AMOUNT,
   cleanText,
   validateAmount,
+  validateSupportConfirmation,
   splitFee,
   formatYen,
   addDays,
@@ -689,6 +690,11 @@ app.post('/pages/:id/support', requireCsrf, rateLimit('support', 30, 60 * 60 * 1
       throw new Error('18歳以上であることの確認が必要です。18歳未満の方は利用できません。');
     }
     const amount = validateAmount(req.body.amount);
+    // 誤送金予防：10,000円以上は確認チェック必須、100,000円以上は金額の再入力一致が必須。
+    validateSupportConfirmation(amount, {
+      amountConfirmed: req.body.amountConfirmed === 'true',
+      reenteredAmount: req.body.amountReentry,
+    });
     const { feeAmount, creatorAmount } = splitFee(amount);
     let creator = get('SELECT * FROM users WHERE id = ?', page.user_id);
     if (!creator) throw new Error('ページの作成者が見つかりませんでした。');

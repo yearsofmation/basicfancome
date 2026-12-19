@@ -132,6 +132,11 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin-top: 0.25rem; }
 .quick-amounts button { border: 1px solid var(--line); background: white; border-radius: 999px; padding: 0.35rem 0.7rem; cursor: pointer; font: inherit; }
 .fine-print { margin: 0; color: var(--muted); font-size: 0.86rem; }
 .notice { padding: 1rem; border-radius: 16px; background: #fff7ed; border: 1px solid #fed7aa; }
+.support-confirm { display: grid; gap: 0.5rem; padding: 0.9rem; border-radius: 16px; border: 2px solid var(--line); background: #f7faf9; }
+.support-confirm h3 { margin: 0; font-size: 1rem; }
+.support-confirm p { margin: 0; }
+.support-confirm .confirm-amount strong { font-size: 1.5rem; font-weight: 850; }
+.support-confirm .confirm-line strong { font-size: 1.1rem; }
 .support-list { list-style: none; padding: 0; margin: 0; }
 .support-list li { padding: 0.8rem 0; border-top: 1px solid var(--line); }
 .support-list p { margin: 0.25rem 0 0; white-space: pre-wrap; }

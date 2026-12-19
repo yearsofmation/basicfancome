@@ -15,6 +15,7 @@ const CATEGORIES = [
 
 const REPORT_CATEGORIES = [
   '返金',
+  '誤送金（金額の間違い）',
   '不正利用の疑い',
   'なりすまし報告',
   '未成年の課金について',
@@ -37,6 +38,33 @@ const LARGE_HOLD_DAYS = 14;
 
 function holdDaysFor(amount) {
   return amount >= LARGE_AMOUNT_THRESHOLD ? LARGE_HOLD_DAYS : HOLD_DAYS;
+}
+
+// 誤送金予防の確認ガード（mistake-policy.md の予防UI）。
+// 金額が大きいほど、間違いの被害も大きくなるため段階を上げる。
+const CONFIRM_CHECKBOX_THRESHOLD = 10_000;
+const AMOUNT_REENTRY_THRESHOLD = 100_000;
+
+function requiresConfirmCheckbox(amount) {
+  return Number(amount) >= CONFIRM_CHECKBOX_THRESHOLD;
+}
+
+function requiresAmountReentry(amount) {
+  return Number(amount) >= AMOUNT_REENTRY_THRESHOLD;
+}
+
+// 支援送信時の確認ガードをサーバー側でも検証する。
+// ブラウザ側の表示制御だけに頼ると、直接POSTで素通りできてしまうため。
+function validateSupportConfirmation(amount, { amountConfirmed = false, reenteredAmount = null } = {}) {
+  if (requiresConfirmCheckbox(amount) && amountConfirmed !== true) {
+    throw new Error('金額と送り先の確認が必要です。確認チェックを入れてください。');
+  }
+  if (requiresAmountReentry(amount)) {
+    const reentered = Number(reenteredAmount);
+    if (!Number.isInteger(reentered) || reentered !== Number(amount)) {
+      throw new Error('確認のため再入力した金額が、支援金額と一致しません。');
+    }
+  }
 }
 
 function splitFee(amount) {
@@ -176,6 +204,11 @@ module.exports = {
   LARGE_AMOUNT_THRESHOLD,
   LARGE_HOLD_DAYS,
   holdDaysFor,
+  CONFIRM_CHECKBOX_THRESHOLD,
+  AMOUNT_REENTRY_THRESHOLD,
+  requiresConfirmCheckbox,
+  requiresAmountReentry,
+  validateSupportConfirmation,
   splitFee,
   validateAmount,
   escapeHtml,
