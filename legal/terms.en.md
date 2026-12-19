@@ -62,10 +62,12 @@ These Terms of Service (the "Terms") set out the conditions for using the tippin
 
 ## Article 9 (Refunds and Cancellations)
 
-1. A Tip is a gift and, as stated in Article 3, involves no consideration, so refunds for the Supporter's own reasons are, as a rule, not made. Refunds for mistakes such as entering the wrong amount also cannot be accommodated, so Supporters should check the amount carefully before sending a Tip.
-2. The above notwithstanding, this does not apply where a credit card was used fraudulently, where a person under 18 used the Service, or where cancellation is otherwise recognized as necessary under the law.
-3. If a chargeback (cancellation of payment by the credit card company) occurs, its handling takes place between the card company and the payer (the Supporter), and the Operator is not involved in that handling.
-4. If a Tip Amount already received must be returned because of a chargeback or similar event, the Page Creator must return that amount at the request of the Operator or Stripe, and it may be offset against Tip Amounts the Page Creator receives in the future.
+1. A Tip is a gift and, as stated in Article 3, involves no consideration, so refunds for the Supporter's own reasons are, as a rule, not made. Supporters should check the amount carefully before sending a Tip.
+2. The preceding paragraph notwithstanding, for a mistaken Tip caused by an error in entering the amount or the like, if the Supporter reports it by the method the Operator prescribes within the Holding Period (Article 8) and the Operator recognizes it as a mistaken Tip, the Operator will cancel that Tip and refund the Supporter. If only part of the amount was in error, the difference will be refunded. However, if misuse is suspected, the confirmation under Article 12 takes priority.
+3. After the Holding Period has passed and the Page Creator has received the Tip Amount, refunds cannot, as a rule, be accommodated. Even in that case, the Operator may act as an intermediary by conveying the circumstances to the Page Creator and asking for their cooperation with a voluntary return.
+4. Paragraph 1 notwithstanding, this does not apply where a credit card was used fraudulently, where a person under 18 used the Service, or where cancellation is otherwise recognized as necessary under the law.
+5. If a chargeback (cancellation of payment by the credit card company) occurs, its handling takes place between the card company and the payer (the Supporter), and the Operator is not involved in that handling.
+6. If a Tip Amount already received must be returned because of a chargeback or similar event, the Page Creator must return that amount at the request of the Operator or Stripe, and it may be offset against Tip Amounts the Page Creator receives in the future.
 
 ## Article 10 (Prohibited Conduct)
 
