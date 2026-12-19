@@ -66,6 +66,7 @@ function layout({ title, user, csrfToken, flash, paymentMode, stripeKeyMode, con
     <div class="footer-grid">
       <section>
         <h2>運営について</h2>
+        <p><strong>国がやらないなら、みんなでやろう。</strong></p>
         <p>ベーシックファンカムは、金額を支援者が決める一回だけの支援の場です。運営は決済事業者を通じて手数料15%を受け取ります。</p>
       </section>
       <section>
@@ -135,7 +136,7 @@ function home({ pages, queryText, category, dailyRanking = [], biggestSupports =
   return `
   <section class="hero">
     <p class="eyebrow">BASIC FANCOME</p>
-    <h1>国がやらないなら、<br>みんなでやろう。</h1>
+    <h1>ファンが1人でもいれば、<br>ここで収益化できる。</h1>
     <p class="lead">ベーシックインカムならぬ、ベーシックファンカム。金額は受ける人が決めません。応援したい人が、その場で決めます。</p>
     <div class="hero-actions">
       <a class="button primary" href="/register">自分のページを作る</a>
