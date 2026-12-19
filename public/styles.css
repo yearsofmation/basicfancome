@@ -179,8 +179,12 @@ th { color: var(--muted); font-size: 0.82rem; }
 .site-footer h2 { font-size: 1rem; }
 .site-footer a { color: #bfe3da; }
 .footer-links { display: grid; gap: 0.35rem; }
+.sponsor-list { display: grid; gap: 0.75rem; }
 .sponsor-slot { border: 1px dashed #567068; border-radius: 16px; padding: 1rem; color: #cfe0da; }
 .sponsor-slot span { color: #91a49e; font-size: 0.85rem; }
+.sponsor-slot .pr-label { display: inline-block; border: 1px solid #91a49e; border-radius: 6px; padding: 0.05rem 0.4rem; color: #cfe0da; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; }
+.sponsor-name { display: block; margin-top: 0.4rem; font-weight: 800; }
+.sponsor-slot .sponsor-text { display: block; margin-top: 0.25rem; }
 .copyright { max-width: 1180px; margin: 0 auto; padding: 0 2rem 2rem; color: #91a49e; font-size: 0.85rem; }
 
 @media (max-width: 820px) {

@@ -10,6 +10,7 @@ const {
   formatDateOnly,
   supportAvailability,
 } = require('./utils');
+const { SPONSORS } = require('./sponsors');
 
 function csrfField(token) {
   return `<input type="hidden" name="_csrf" value="${e(token)}">`;
@@ -19,6 +20,19 @@ function modeBadge(paymentMode, stripeKeyMode) {
   if (paymentMode === 'mock') return '<span class="mode-badge">モック決済</span>';
   if (stripeKeyMode === 'test') return '<span class="mode-badge test">Stripeテストモード</span>';
   return '<span class="mode-badge live">Stripe本番モード</span>';
+}
+
+function sponsorSection() {
+  if (!SPONSORS.length) {
+    return '<div class="sponsor-slot">スポンサー枠<br><span>掲載についてはお問い合わせください。</span></div>';
+  }
+  const items = SPONSORS.map((sponsor) => `
+        <div class="sponsor-slot">
+          <span class="pr-label">PR</span>
+          <a class="sponsor-name" href="${e(sponsor.url)}" target="_blank" rel="noopener sponsored">${e(sponsor.name)}</a>
+          <span class="sponsor-text">${e(sponsor.text)}</span>
+        </div>`).join('');
+  return `<div class="sponsor-list">${items}</div>`;
 }
 
 function layout({ title, user, csrfToken, flash, paymentMode, stripeKeyMode, content }) {
@@ -56,7 +70,7 @@ function layout({ title, user, csrfToken, flash, paymentMode, stripeKeyMode, con
       </section>
       <section>
         <h2>スポンサー</h2>
-        <div class="sponsor-slot">スポンサー枠<br><span>掲載についてはお問い合わせください。</span></div>
+        ${sponsorSection()}
       </section>
       <section>
         <h2>規約・表記</h2>
