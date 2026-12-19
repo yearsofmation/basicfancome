@@ -213,6 +213,11 @@ function render(req, res, title, content, status = 200) {
   }));
 }
 
+// 表示・集計は現在の決済モードの支援だけを数える。モック決済で作られた
+// テスト支援が、本番（Stripe）に切り替えた後も支援総額やランキングに
+// 残らないようにするため。paymentMode は 'mock' か 'stripe' のどちらか。
+const currentPaymentMode = stripeService.paymentMode;
+
 function pageStatsSql(alias = 'p') {
   return `SELECT ${alias}.*, COALESCE(s.supporter_count, 0) AS supporter_count,
       COALESCE(s.support_count, 0) AS support_count,
@@ -221,7 +226,7 @@ function pageStatsSql(alias = 'p') {
     LEFT JOIN (
       SELECT page_id, COUNT(*) AS support_count, COUNT(DISTINCT supporter_key) AS supporter_count,
              SUM(amount) AS total_received
-      FROM supports WHERE status = 'confirmed' GROUP BY page_id
+      FROM supports WHERE status = 'confirmed' AND payment_mode = '${currentPaymentMode}' GROUP BY page_id
     ) s ON s.page_id = ${alias}.id`;
 }
 
@@ -263,7 +268,8 @@ function jstTodayRange(now = new Date()) {
 }
 
 // 今日のランキング：確定済み・表示可の支援を、表示名（ニックネーム、なければ匿名）
-// ごとに合計し、金額の大きい順に上位10件。同名は同一人物として合算する。
+// ごとに合計し、金額の大きい順に上位10件。同名は同一人物として合算し、
+// 匿名は1件ごとに別人物として数える（supporter_key で分ける）。
 function dailyRanking() {
   const { start, end } = jstTodayRange();
   return query(
@@ -271,8 +277,9 @@ function dailyRanking() {
             SUM(amount) AS total_amount,
             COUNT(*) AS support_count
      FROM supports
-     WHERE status = 'confirmed' AND show_in_ranking = 1 AND confirmed_at >= ? AND confirmed_at < ?
-     GROUP BY COALESCE(LOWER(TRIM(supporter_name)), '')
+     WHERE status = 'confirmed' AND payment_mode = '${currentPaymentMode}'
+       AND show_in_ranking = 1 AND confirmed_at >= ? AND confirmed_at < ?
+     GROUP BY supporter_key
      ORDER BY total_amount DESC, MIN(id) ASC
      LIMIT 10`,
     start,
@@ -287,7 +294,7 @@ function biggestSupports() {
             pages.id AS page_id, pages.name AS page_name
      FROM supports
      JOIN pages ON pages.id = supports.page_id
-     WHERE supports.status = 'confirmed' AND supports.show_in_ranking = 1
+     WHERE supports.status = 'confirmed' AND supports.payment_mode = '${currentPaymentMode}' AND supports.show_in_ranking = 1
      ORDER BY supports.amount DESC, supports.id ASC
      LIMIT 10`,
   );
@@ -559,12 +566,12 @@ app.get('/pages/:id', (req, res, next) => {
   const posts = query('SELECT * FROM posts WHERE page_id = ? ORDER BY id DESC LIMIT 50', page.id);
   const recentSupports = query(
     `SELECT supporter_name, message, confirmed_at, created_at FROM supports
-     WHERE page_id = ? AND status = 'confirmed' ORDER BY id DESC LIMIT 20`,
+     WHERE page_id = ? AND status = 'confirmed' AND payment_mode = '${currentPaymentMode}' ORDER BY id DESC LIMIT 20`,
     page.id,
   );
   const supportMessages = query(
     `SELECT supporter_name, message, amount, confirmed_at, created_at FROM supports
-     WHERE page_id = ? AND status = 'confirmed' AND message IS NOT NULL AND TRIM(message) <> ''
+     WHERE page_id = ? AND status = 'confirmed' AND payment_mode = '${currentPaymentMode}' AND message IS NOT NULL AND TRIM(message) <> ''
      ORDER BY id DESC LIMIT 20`,
     page.id,
   );
@@ -808,7 +815,7 @@ app.get('/dashboard', requireAuth, async (req, res, next) => {
     const supports = query(
       `SELECT supports.*, pages.name AS page_name FROM supports
        JOIN pages ON pages.id = supports.page_id
-       WHERE pages.user_id = ? ORDER BY supports.id DESC LIMIT 200`,
+       WHERE pages.user_id = ? AND supports.payment_mode = '${currentPaymentMode}' ORDER BY supports.id DESC LIMIT 200`,
       user.id,
     );
     const now = new Date().toISOString();
@@ -818,7 +825,7 @@ app.get('/dashboard', requireAuth, async (req, res, next) => {
          COALESCE(SUM(CASE WHEN supports.status = 'confirmed' THEN supports.creator_amount ELSE 0 END), 0) AS total_creator_amount,
          COALESCE(SUM(CASE WHEN supports.status = 'confirmed' AND supports.available_at > ? THEN supports.creator_amount ELSE 0 END), 0) AS holding_amount,
          COALESCE(SUM(CASE WHEN supports.status = 'confirmed' AND supports.available_at <= ? THEN supports.creator_amount ELSE 0 END), 0) AS available_amount
-       FROM supports JOIN pages ON pages.id = supports.page_id WHERE pages.user_id = ?`,
+       FROM supports JOIN pages ON pages.id = supports.page_id WHERE pages.user_id = ? AND supports.payment_mode = '${currentPaymentMode}'`,
       now,
       now,
       user.id,

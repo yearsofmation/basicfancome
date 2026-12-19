@@ -169,6 +169,10 @@ test('rankings aggregate today by name, rank single biggest tips, and honor the 
   await completeMockSupport(guestJar, pageId, {
     amount: '1500', supporterName: '', message: '匿名から応援', showInRanking: 'true',
   });
+  // 匿名は別人として数える。合算されて ¥1,900 の「匿名」1件にはならない。
+  await completeMockSupport(guestJar, pageId, {
+    amount: '400', supporterName: '', message: '', showInRanking: 'true',
+  });
 
   const home = await request(new Jar(), '/');
   assert.equal(home.response.status, 200);
@@ -186,6 +190,8 @@ test('rankings aggregate today by name, rank single biggest tips, and honor the 
     'daily ranking was not ordered by total amount',
   );
   assert.ok(!dailySection.includes('ハナコ'), 'opted-out supporter appeared in the daily ranking');
+  assert.ok(dailySection.includes('¥400'), 'second anonymous supporter was merged into the first');
+  assert.ok(!dailySection.includes('¥1,900'), 'anonymous supporters were summed as one person');
 
   const biggestSection = home.text.slice(home.text.indexOf('過去最高額ランキング'));
   assert.ok(biggestSection.includes('¥2,000'), 'biggest ranking did not include the largest visible tip');
@@ -217,6 +223,27 @@ test('rankings aggregate today by name, rank single biggest tips, and honor the 
     messageSection.indexOf('匿名から応援') < messageSection.indexOf('応援してます！'),
     'messages were not ordered newest first',
   );
+});
+
+test('supports from the other payment mode do not appear in rankings or totals', async () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(databasePath);
+  const page = db.prepare('SELECT id FROM pages ORDER BY id ASC LIMIT 1').get();
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO supports(page_id, supporter_name, supporter_key, message, show_in_ranking,
+       amount, fee_amount, creator_amount, status, payment_mode, checkout_token_hash,
+       confirmed_at, available_at)
+     VALUES (?, '本番太郎', 'name:本番太郎', '本番メッセージ', 1, 999999, 149999, 850000,
+       'confirmed', 'stripe', 'test-hash', ?, ?)`,
+  ).run(page.id, now, now);
+  db.close();
+
+  const home = await request(new Jar(), '/');
+  assert.ok(!home.text.includes('本番太郎'), 'stripe-mode support appeared in mock rankings');
+  assert.ok(!home.text.includes('¥999,999'), 'stripe-mode amount appeared in mock rankings');
+  const pageHtml = await request(new Jar(), `/pages/${page.id}`);
+  assert.ok(!pageHtml.text.includes('本番メッセージ'), 'stripe-mode message appeared on the page in mock mode');
 });
 
 test('a page without any message hides the support message section', async () => {
