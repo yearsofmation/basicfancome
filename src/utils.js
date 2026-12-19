@@ -32,6 +32,12 @@ const MIN_AMOUNT = 100;
 const MAX_AMOUNT = 1_000_000;
 const FEE_RATE = 0.15;
 const HOLD_DAYS = 3;
+const LARGE_AMOUNT_THRESHOLD = 200_000;
+const LARGE_HOLD_DAYS = 14;
+
+function holdDaysFor(amount) {
+  return amount >= LARGE_AMOUNT_THRESHOLD ? LARGE_HOLD_DAYS : HOLD_DAYS;
+}
 
 function splitFee(amount) {
   const feeAmount = Math.round(amount * FEE_RATE);
@@ -167,6 +173,9 @@ module.exports = {
   MAX_AMOUNT,
   FEE_RATE,
   HOLD_DAYS,
+  LARGE_AMOUNT_THRESHOLD,
+  LARGE_HOLD_DAYS,
+  holdDaysFor,
   splitFee,
   validateAmount,
   escapeHtml,

@@ -27,6 +27,7 @@ const {
   splitFee,
   formatYen,
   addDays,
+  holdDaysFor,
   randomToken,
   hashToken,
   hashIdentifier,
@@ -341,7 +342,7 @@ function confirmSupport(supportId, details = {}) {
   const support = get('SELECT * FROM supports WHERE id = ?', Number(supportId));
   if (!support) throw new Error(`Support ${supportId} was not found while confirming payment.`);
   const confirmedAt = support.confirmed_at || new Date().toISOString();
-  const availableAt = support.available_at || addDays(confirmedAt, 3).toISOString();
+  const availableAt = support.available_at || addDays(confirmedAt, holdDaysFor(support.amount)).toISOString();
   const supporterKey = details.supporterEmail
     ? `email:${hashIdentifier(details.supporterEmail)}`
     : support.supporter_key;

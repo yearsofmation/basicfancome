@@ -34,7 +34,7 @@ An amount decided by the Supporter (between ¥100 and ¥1,000,000 per Tip).
 
 ## Timing of delivery (when a Tip takes effect)
 
-A Tip takes effect when the payment is completed. A Page Creator can receive a Tip Amount once 3 days have passed from the day the Tip was sent (a holding period for responding to misuse and payment cancellations).
+A Tip takes effect when the payment is completed. A Page Creator can receive a Tip Amount once 3 days have passed from the day the Tip was sent (a holding period for responding to misuse and payment cancellations). However, for a single Tip of 200,000 yen or more, the holding period is 14 days.
 
 ## Payment method
 
@@ -50,7 +50,7 @@ A Tip on the Service is a gift. It is not consideration for the purchase of good
 
 ## About refunds
 
-Because a Tip is a gift, refunds for the Supporter's own reasons are, as a rule, not made. Refunds for mistakes such as entering the wrong amount also cannot be accommodated, so please check the amount before sending a Tip.
+Because a Tip is a gift, refunds for the Supporter's own reasons are, as a rule, not made. However, for a mistaken Tip such as entering the wrong amount, if it is reported within the holding period (3 days) before payout and the operator confirms the mistake, the Tip will be cancelled and refunded (if only part of the amount was wrong, the difference will be refunded; in either case the refunded amount will be less the payment processing fee of 3.6%). Please check the amount before sending a Tip.
 
 However, this does not apply where a credit card was used fraudulently, where a person under 18 used the Service, or where cancellation is otherwise recognized as necessary under the law.
 
