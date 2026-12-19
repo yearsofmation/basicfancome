@@ -16,6 +16,7 @@ const { marked } = require('marked');
 const { query, get, run, transaction } = require('./db');
 const stripeService = require('./stripe-service');
 const views = require('./views');
+const { normalizeLang, LANG_COOKIE, translateMessage } = require('./i18n');
 const {
   CATEGORIES,
   REPORT_CATEGORIES,
@@ -119,6 +120,7 @@ app.use((req, res, next) => {
     res.cookie(CSRF_COOKIE, token, cookieOptions(1000 * 60 * 60 * 24 * 30));
   }
   req.csrfToken = req.cookies[CSRF_COOKIE];
+  req.lang = normalizeLang(req.cookies[LANG_COOKIE]);
 
   const sessionToken = req.cookies[SESSION_COOKIE];
   req.user = null;
@@ -156,6 +158,10 @@ app.use((req, res, next) => {
 function setFlash(res, message, type = 'info') {
   const encoded = Buffer.from(JSON.stringify({ message, type }), 'utf8').toString('base64url');
   res.cookie(FLASH_COOKIE, encoded, cookieOptions(1000 * 60, false));
+}
+
+function tr(req, text) {
+  return translateMessage(req.lang, text);
 }
 
 function verifyCsrf(req) {
@@ -202,14 +208,18 @@ function rateLimit(key, limit, windowMs) {
 }
 
 function render(req, res, title, content, status = 200) {
+  const flash = req.flash
+    ? { ...req.flash, message: tr(req, req.flash.message) }
+    : req.flash;
   res.status(status).type('html').send(views.layout({
-    title,
+    title: tr(req, title),
     user: req.user,
     csrfToken: req.csrfToken,
-    flash: req.flash,
+    flash,
     paymentMode: stripeService.paymentMode,
     stripeKeyMode: stripeService.stripeKeyMode,
     content,
+    lang: req.lang,
   }));
 }
 
@@ -447,6 +457,12 @@ function handleStripeEvent(event) {
   }
 }
 
+app.get('/lang/:lang', (req, res) => {
+  const lang = normalizeLang(req.params.lang);
+  res.cookie(LANG_COOKIE, lang, cookieOptions(365 * 24 * 60 * 60 * 1000, false));
+  return res.redirect(req.get('referer') || '/');
+});
+
 app.get('/healthz', (req, res) => res.json({
   ok: true,
   paymentMode: stripeService.paymentMode,
@@ -458,6 +474,7 @@ app.get('/', (req, res) => {
   const q = cleanText(req.query.q, 80);
   const category = CATEGORIES.includes(req.query.category) ? req.query.category : '';
   render(req, res, 'ページを探す', views.home({
+    lang: req.lang,
     pages: listPages({ q, category }),
     queryText: q,
     category,
@@ -468,7 +485,7 @@ app.get('/', (req, res) => {
 
 app.get('/register', (req, res) => {
   if (req.user) return res.redirect('/dashboard');
-  return render(req, res, 'ページ作成者として登録', views.authPage({ kind: 'register', csrfToken: req.csrfToken }));
+  return render(req, res, 'ページ作成者として登録', views.authPage({ kind: 'register', csrfToken: req.csrfToken, lang: req.lang }));
 });
 
 app.post('/register', requireCsrf, rateLimit('register', 10, 60 * 60 * 1000), (req, res, next) => {
@@ -505,7 +522,7 @@ app.post('/register', requireCsrf, rateLimit('register', 10, 60 * 60 * 1000), (r
 
 app.get('/login', (req, res) => {
   if (req.user) return res.redirect('/dashboard');
-  return render(req, res, 'ログイン', views.authPage({ kind: 'login', csrfToken: req.csrfToken }));
+  return render(req, res, 'ログイン', views.authPage({ kind: 'login', csrfToken: req.csrfToken, lang: req.lang }));
 });
 
 app.post('/login', requireCsrf, rateLimit('login', 12, 15 * 60 * 1000), (req, res, next) => {
@@ -531,7 +548,7 @@ app.post('/logout', requireCsrf, requireAuth, (req, res) => {
 });
 
 app.get('/pages/new', requireAuth, (req, res) => {
-  render(req, res, 'ページを作る', views.pageForm({ csrfToken: req.csrfToken }));
+  render(req, res, 'ページを作る', views.pageForm({ csrfToken: req.csrfToken, lang: req.lang }));
 });
 
 app.post('/pages', requireCsrf, requireAuth, (req, res, next) => {
@@ -579,6 +596,7 @@ app.get('/pages/:id', (req, res, next) => {
   const paymentReady = stripeService.paymentMode === 'mock' || Boolean(creator?.stripe_account_id && creator?.stripe_charges_enabled);
   const reason = stripeService.paymentMode === 'stripe' && !paymentReady ? 'このページはStripeの受け取り設定が完了するまで支援を受けられません。' : '';
   return render(req, res, page.name, views.publicPage({
+    lang: req.lang,
     page,
     posts,
     recentSupports,
@@ -587,7 +605,7 @@ app.get('/pages/:id', (req, res, next) => {
     isOwner: Number(req.recognizedOwnerId) === Number(page.user_id),
     csrfToken: req.csrfToken,
     paymentReady,
-    paymentUnavailableReason: reason,
+    paymentUnavailableReason: reason ? tr(req, reason) : reason,
   }));
 });
 
@@ -598,7 +616,7 @@ app.get('/pages/:id/edit', requireAuth, (req, res, next) => {
     error.status = 404;
     return next(error);
   }
-  return render(req, res, 'ページを編集', views.pageForm({ csrfToken: req.csrfToken, page }));
+  return render(req, res, 'ページを編集', views.pageForm({ csrfToken: req.csrfToken, page, lang: req.lang }));
 });
 
 app.post('/pages/:id/edit', requireCsrf, requireAuth, (req, res, next) => {
@@ -624,7 +642,7 @@ app.get('/pages/:id/delete', requireAuth, (req, res, next) => {
     error.status = 404;
     return next(error);
   }
-  return render(req, res, 'ページを削除', views.pageDeleteConfirm({ csrfToken: req.csrfToken, page }));
+  return render(req, res, 'ページを削除', views.pageDeleteConfirm({ csrfToken: req.csrfToken, page, lang: req.lang }));
 });
 
 app.post('/pages/:id/delete', requireCsrf, requireAuth, (req, res, next) => {
@@ -745,7 +763,7 @@ app.get('/mock-checkout/:id', (req, res, next) => {
     return next(error);
   }
   const page = get('SELECT * FROM pages WHERE id = ?', support.page_id);
-  return render(req, res, 'モック決済', views.mockCheckout({ support, page, token: req.query.token, csrfToken: req.csrfToken }));
+  return render(req, res, 'モック決済', views.mockCheckout({ support, page, token: req.query.token, csrfToken: req.csrfToken, lang: req.lang }));
 });
 
 app.post('/mock-checkout/:id/complete', requireCsrf, (req, res, next) => {
@@ -781,7 +799,7 @@ app.get('/support/success', (req, res, next) => {
     return next(error);
   }
   const page = get('SELECT * FROM pages WHERE id = ?', support.page_id);
-  return render(req, res, '支援の状態', views.supportStatus({ support, page }));
+  return render(req, res, '支援の状態', views.supportStatus({ support, page, lang: req.lang }));
 });
 
 app.get('/support/cancel', (req, res, next) => {
@@ -795,13 +813,14 @@ app.get('/support/cancel', (req, res, next) => {
   const page = get('SELECT * FROM pages WHERE id = ?', support.page_id);
   if (support.payment_mode === 'stripe' && support.status === 'pending') {
     return render(req, res, '決済画面を離れました', views.simplePage({
-      heading: '決済画面を離れました',
-      body: '決済が完了していない場合、支援は確定しません。完了通知が届いた場合は、支援ページに記録されます。',
+      heading: tr(req, '決済画面を離れました'),
+      body: tr(req, '決済が完了していない場合、支援は確定しません。完了通知が届いた場合は、支援ページに記録されます。'),
       href: `/pages/${page.id}`,
-      linkText: 'ページへ戻る',
+      linkText: tr(req, 'ページへ戻る'),
+      lang: req.lang,
     }));
   }
-  return render(req, res, '支援の状態', views.supportStatus({ support, page }));
+  return render(req, res, '支援の状態', views.supportStatus({ support, page, lang: req.lang }));
 });
 
 app.get('/dashboard', requireAuth, async (req, res, next) => {
@@ -830,7 +849,7 @@ app.get('/dashboard', requireAuth, async (req, res, next) => {
       now,
       user.id,
     );
-    return render(req, res, 'マイページ', views.dashboard({ user, pages, supports, totals, csrfToken: req.csrfToken }));
+    return render(req, res, 'マイページ', views.dashboard({ user, pages, supports, totals, csrfToken: req.csrfToken, lang: req.lang }));
   } catch (error) {
     return next(error);
   }
@@ -887,6 +906,7 @@ app.post('/connect/dashboard', requireCsrf, requireAuth, async (req, res, next) 
 
 app.get('/report', (req, res) => {
   render(req, res, 'トラブル報告', views.reportForm({
+    lang: req.lang,
     csrfToken: req.csrfToken,
     supportId: cleanText(req.query.support_id, 20),
     pageId: cleanText(req.query.page_id, 20),
@@ -939,7 +959,16 @@ const legalFiles = {
 for (const [route, [title, file]] of Object.entries(legalFiles)) {
   app.get(route, (req, res, next) => {
     try {
-      const markdown = fs.readFileSync(path.join(__dirname, '..', 'legal', file), 'utf8');
+      let markdown;
+      if (req.lang === 'en') {
+        const enFile = file.replace(/\.md$/, '.en.md');
+        try {
+          markdown = fs.readFileSync(path.join(__dirname, '..', 'legal', enFile), 'utf8');
+        } catch { markdown = null; }
+      }
+      if (markdown == null) {
+        markdown = fs.readFileSync(path.join(__dirname, '..', 'legal', file), 'utf8');
+      }
       const html = marked.parse(markdown);
       return render(req, res, title, views.legalPage({ html }));
     } catch (error) {
@@ -950,8 +979,9 @@ for (const [route, [title, file]] of Object.entries(legalFiles)) {
 
 app.use((req, res) => {
   render(req, res, 'ページが見つかりません', views.simplePage({
-    heading: 'ページが見つかりませんでした',
-    body: 'URLを確認して、もう一度お試しください。',
+    heading: tr(req, 'ページが見つかりませんでした'),
+    body: tr(req, 'URLを確認して、もう一度お試しください。'),
+    lang: req.lang,
   }), 404);
 });
 
@@ -961,10 +991,11 @@ app.use((error, req, res, next) => { // eslint-disable-line no-unused-vars
   const message = status >= 500 ? '処理中に問題が発生しました。時間をおいてもう一度お試しください。' : error.message;
   if (req.path.startsWith('/webhooks/')) return res.status(status).json({ error: message });
   return render(req, res, 'エラー', views.simplePage({
-    heading: status === 404 ? 'ページが見つかりませんでした' : '処理できませんでした',
-    body: message,
+    heading: tr(req, status === 404 ? 'ページが見つかりませんでした' : '処理できませんでした'),
+    body: tr(req, message),
     href: req.get('referer') || '/',
-    linkText: '前の画面へ戻る',
+    linkText: tr(req, '前の画面へ戻る'),
+    lang: req.lang,
   }), status);
 });
 

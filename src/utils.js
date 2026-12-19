@@ -55,24 +55,29 @@ function escapeHtml(value) {
     .replaceAll("'", '&#39;');
 }
 
-function formatYen(value) {
-  return `¥${Number(value || 0).toLocaleString('ja-JP')}`;
+function formatYen(value, lang = 'ja') {
+  return `¥${Number(value || 0).toLocaleString(lang === 'en' ? 'en-US' : 'ja-JP')}`;
 }
 
-function formatDate(value) {
+function formatDate(value, lang = 'ja') {
   if (!value) return '';
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat('ja-JP', {
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ja-JP', {
     year: 'numeric', month: 'numeric', day: 'numeric',
     hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo',
   }).format(date);
 }
 
-function formatDateOnly(value) {
+function formatDateOnly(value, lang = 'ja') {
   if (!value) return '';
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '';
+  if (lang === 'en') {
+    return new Intl.DateTimeFormat('en-US', {
+      year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Tokyo',
+    }).format(date);
+  }
   const parts = new Intl.DateTimeFormat('ja-JP', {
     year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Tokyo',
   }).formatToParts(date);

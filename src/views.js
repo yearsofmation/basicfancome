@@ -11,20 +11,21 @@ const {
   supportAvailability,
 } = require('./utils');
 const { SPONSORS } = require('./sponsors');
+const { makeT, categoryLabel, reportCategoryLabel } = require('./i18n');
 
 function csrfField(token) {
   return `<input type="hidden" name="_csrf" value="${e(token)}">`;
 }
 
-function modeBadge(paymentMode, stripeKeyMode) {
-  if (paymentMode === 'mock') return '<span class="mode-badge">モック決済</span>';
-  if (stripeKeyMode === 'test') return '<span class="mode-badge test">Stripeテストモード</span>';
-  return '<span class="mode-badge live">Stripe本番モード</span>';
+function modeBadge(paymentMode, stripeKeyMode, t) {
+  if (paymentMode === 'mock') return `<span class="mode-badge">${e(t('modeMock'))}</span>`;
+  if (stripeKeyMode === 'test') return `<span class="mode-badge test">${e(t('modeStripeTest'))}</span>`;
+  return `<span class="mode-badge live">${e(t('modeStripeLive'))}</span>`;
 }
 
-function sponsorSection() {
+function sponsorSection(t) {
   if (!SPONSORS.length) {
-    return '<div class="sponsor-slot">スポンサー枠<br><span>掲載についてはお問い合わせください。</span></div>';
+    return `<div class="sponsor-slot">${e(t('sponsorSlot'))}<br><span>${e(t('sponsorContact'))}</span></div>`;
   }
   const items = SPONSORS.map((sponsor) => `
         <div class="sponsor-slot">
@@ -35,15 +36,19 @@ function sponsorSection() {
   return `<div class="sponsor-list">${items}</div>`;
 }
 
-function layout({ title, user, csrfToken, flash, paymentMode, stripeKeyMode, content }) {
+function layout({ title, user, csrfToken, flash, paymentMode, stripeKeyMode, content, lang = 'ja' }) {
+  const t = makeT(lang);
   const flashHtml = flash ? `<div class="flash ${e(flash.type || 'info')}">${e(flash.message)}</div>` : '';
+  const langSwitch = lang === 'en'
+    ? '<a href="/lang/ja">日本語</a><span class="lang-current">English</span>'
+    : '<span class="lang-current">日本語</span><a href="/lang/en">English</a>';
   return `<!doctype html>
-<html lang="ja">
+<html lang="${lang === 'en' ? 'en' : 'ja'}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${e(title)} | ベーシックファンカム</title>
-  <meta name="description" content="金額は支援者が決める、一回だけの投げ銭プラットフォーム。">
+  <title>${e(title)} | ${e(t('siteName'))}</title>
+  <meta name="description" content="${e(t('siteDescription'))}">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
@@ -52,125 +57,134 @@ function layout({ title, user, csrfToken, flash, paymentMode, stripeKeyMode, con
   <header class="site-header">
     <a class="brand" href="/">
       <img src="/icon.svg" alt="" width="42" height="42">
-      <span>ベーシックファンカム</span>
+      <span>${e(t('siteName'))}</span>
     </a>
     <nav>
-      <a href="/">ページを探す</a>
-      <a href="/report">トラブル報告</a>
-      ${user ? '<a href="/dashboard">マイページ</a>' : '<a href="/login">ログイン</a><a class="nav-cta" href="/register">ページを作る</a>'}
+      <a href="/">${e(t('navFind'))}</a>
+      <a href="/report">${e(t('navReport'))}</a>
+      ${user ? `<a href="/dashboard">${e(t('navDashboard'))}</a>` : `<a href="/login">${e(t('navLogin'))}</a><a class="nav-cta" href="/register">${e(t('navCreate'))}</a>`}
+      <span class="lang-switch">${langSwitch}</span>
     </nav>
   </header>
-  <div class="mode-row">${modeBadge(paymentMode, stripeKeyMode)}</div>
+  <div class="mode-row">${modeBadge(paymentMode, stripeKeyMode, t)}</div>
   <main>${flashHtml}${content}</main>
   <footer class="site-footer">
     <div class="footer-grid">
       <section>
-        <h2>運営について</h2>
-        <p><strong>国がやらないなら、みんなでやろう。</strong></p>
-        <p>ベーシックファンカムは、金額を支援者が決める一回だけの支援の場です。運営は決済事業者を通じて手数料15%を受け取ります。</p>
+        <h2>${e(t('footerAboutH'))}</h2>
+        <p><strong>${e(t('footerAboutTheme'))}</strong></p>
+        <p>${e(t('footerAboutBody'))}</p>
       </section>
       <section>
-        <h2>スポンサー</h2>
-        ${sponsorSection()}
+        <h2>${e(t('footerSponsorH'))}</h2>
+        ${sponsorSection(t)}
       </section>
       <section>
-        <h2>規約・表記</h2>
+        <h2>${e(t('footerLegalH'))}</h2>
         <p class="footer-links">
-          <a href="/terms">利用規約</a>
-          <a href="/privacy">プライバシーポリシー</a>
-          <a href="/tokushoho">特定商取引法に基づく表記</a>
-          <a href="/report">トラブル報告フォーム</a>
+          <a href="/terms">${e(t('linkTerms'))}</a>
+          <a href="/privacy">${e(t('linkPrivacy'))}</a>
+          <a href="/tokushoho">${e(t('linkTokushoho'))}</a>
+          <a href="/report">${e(t('linkReport'))}</a>
         </p>
       </section>
     </div>
-    <p class="copyright">© ベーシックファンカム</p>
+    <p class="copyright">© ${e(t('siteName'))}</p>
   </footer>
 </body>
 </html>`;
 }
 
-function creatorCard(page) {
+function num(value, lang) {
+  return Number(value || 0).toLocaleString(lang === 'en' ? 'en-US' : 'ja-JP');
+}
+
+function creatorCard(page, lang = 'ja') {
+  const t = makeT(lang);
   return `<article class="creator-card" style="--accent:${e(page.color)}">
-    <div class="card-topline"><span class="category">${e(page.category)}</span><span class="card-id">PAGE ${e(page.id)}</span></div>
+    <div class="card-topline"><span class="category">${e(categoryLabel(page.category, lang))}</span><span class="card-id">PAGE ${e(page.id)}</span></div>
     <h3><a href="/pages/${e(page.id)}">${e(page.name)}</a></h3>
     <p class="tagline">${e(page.tagline)}</p>
     <p class="activity">${e(page.activity)}</p>
     <dl class="stats compact">
-      <div><dt>支援者数</dt><dd>${Number(page.supporter_count || 0).toLocaleString('ja-JP')}</dd></div>
-      <div><dt>支援回数</dt><dd>${Number(page.support_count || 0).toLocaleString('ja-JP')}</dd></div>
-      <div><dt>支援総額</dt><dd>${formatYen(page.total_received)}</dd></div>
+      <div><dt>${e(t('supporters'))}</dt><dd>${num(page.supporter_count, lang)}</dd></div>
+      <div><dt>${e(t('supportCount'))}</dt><dd>${num(page.support_count, lang)}</dd></div>
+      <div><dt>${e(t('totalReceived'))}</dt><dd>${formatYen(page.total_received, lang)}</dd></div>
     </dl>
-    <a class="text-link" href="/pages/${e(page.id)}">ページを見る →</a>
+    <a class="text-link" href="/pages/${e(page.id)}">${e(t('viewPage'))}</a>
   </article>`;
 }
 
-function rankingSection(dailyRanking, biggestSupports) {
+function rankingSection(dailyRanking, biggestSupports, lang = 'ja') {
+  const t = makeT(lang);
   const dailyRows = dailyRanking.length
-    ? `<ol class="ranking-list">${dailyRanking.map((row, index) => `<li><span class="rank">${index + 1}</span><span class="rank-name">${e(row.display_name)}</span><span class="rank-amount">${formatYen(row.total_amount)}</span></li>`).join('')}</ol>`
-    : '<p class="muted">まだ今日の投げ銭はありません</p>';
+    ? `<ol class="ranking-list">${dailyRanking.map((row, index) => `<li><span class="rank">${index + 1}</span><span class="rank-name">${e(row.display_name === '匿名' ? t('anonymous') : row.display_name)}</span><span class="rank-amount">${formatYen(row.total_amount, lang)}</span></li>`).join('')}</ol>`
+    : `<p class="muted">${e(t('rankingNoneToday'))}</p>`;
   const biggestRows = biggestSupports.length
-    ? `<ol class="ranking-list">${biggestSupports.map((row, index) => `<li><span class="rank">${index + 1}</span><span class="rank-name">${e(row.supporter_name || '匿名')}</span><span class="rank-amount">${formatYen(row.amount)}</span><span class="rank-meta">→ <a href="/pages/${e(row.page_id)}">${e(row.page_name)}</a>（${e(formatDateOnly(row.confirmed_at))}）</span></li>`).join('')}</ol>`
-    : '<p class="muted">まだ記録がありません</p>';
+    ? `<ol class="ranking-list">${biggestSupports.map((row, index) => `<li><span class="rank">${index + 1}</span><span class="rank-name">${e(row.supporter_name || t('anonymous'))}</span><span class="rank-amount">${formatYen(row.amount, lang)}</span><span class="rank-meta">→ <a href="/pages/${e(row.page_id)}">${e(row.page_name)}</a>（${e(formatDateOnly(row.confirmed_at, lang))}）</span></li>`).join('')}</ol>`
+    : `<p class="muted">${e(t('rankingNone'))}</p>`;
   return `
   <section class="panel rankings">
-    <div class="section-heading"><div><p class="eyebrow">RANKING</p><h2>投げ銭ランキング</h2></div></div>
+    <div class="section-heading"><div><p class="eyebrow">RANKING</p><h2>${e(t('rankingTitle'))}</h2></div></div>
     <div class="ranking-columns">
       <section>
-        <h3>今日のランキング</h3>
+        <h3>${e(t('rankingToday'))}</h3>
         ${dailyRows}
       </section>
       <section>
-        <h3>過去最高額ランキング</h3>
+        <h3>${e(t('rankingBiggest'))}</h3>
         ${biggestRows}
       </section>
     </div>
   </section>`;
 }
 
-function home({ pages, queryText, category, dailyRanking = [], biggestSupports = [] }) {
-  const options = ['すべて', ...CATEGORIES].map((item) => {
-    const value = item === 'すべて' ? '' : item;
+function home({ pages, queryText, category, dailyRanking = [], biggestSupports = [], lang = 'ja' }) {
+  const t = makeT(lang);
+  const allLabel = t('searchAll');
+  const options = ['', ...CATEGORIES].map((value) => {
     const selected = (category || '') === value ? ' selected' : '';
-    return `<option value="${e(value)}"${selected}>${e(item)}</option>`;
+    const label = value === '' ? allLabel : categoryLabel(value, lang);
+    return `<option value="${e(value)}"${selected}>${e(label)}</option>`;
   }).join('');
   return `
   <section class="hero">
-    <p class="eyebrow">BASIC FANCOME</p>
-    <h1>ファンが1人でもいれば、<br>ここで収益化できる。</h1>
-    <p class="lead">ベーシックインカムならぬ、ベーシックファンカム。金額は受ける人が決めません。応援したい人が、その場で決めます。</p>
+    <p class="eyebrow">${e(t('heroEyebrow'))}</p>
+    <h1>${t('heroTitle')}</h1>
+    <p class="lead">${e(t('heroLead'))}</p>
     <div class="hero-actions">
-      <a class="button primary" href="/register">自分のページを作る</a>
-      <a class="button secondary" href="#pages">ページを探す</a>
+      <a class="button primary" href="/register">${e(t('heroCreate'))}</a>
+      <a class="button secondary" href="#pages">${e(t('heroFind'))}</a>
     </div>
     <ul class="hero-points">
-      <li>一回だけの支援だけ</li>
-      <li>金額は ¥100〜¥1,000,000</li>
-      <li>対価は約束しません</li>
-      <li>収益化の条件はありません</li>
+      <li>${e(t('heroPointOneOff'))}</li>
+      <li>${e(t('heroPointAmount'))}</li>
+      <li>${e(t('heroPointNoPromise'))}</li>
+      <li>${e(t('heroPointNoThreshold'))}</li>
     </ul>
   </section>
 
   <section class="panel search-panel" id="pages">
-    <div class="section-heading"><div><p class="eyebrow">FIND A PAGE</p><h2>応援するページを探す</h2></div></div>
+    <div class="section-heading"><div><p class="eyebrow">FIND A PAGE</p><h2>${e(t('findTitle'))}</h2></div></div>
     <form class="search-form" method="get" action="/">
-      <label>キーワード<input type="search" name="q" value="${e(queryText || '')}" placeholder="名前、活動、ことばで探す"></label>
-      <label>カテゴリ<select name="category">${options}</select></label>
-      <button class="button primary" type="submit">探す</button>
+      <label>${e(t('searchKeyword'))}<input type="search" name="q" value="${e(queryText || '')}" placeholder="${e(t('searchPlaceholder'))}"></label>
+      <label>${e(t('searchCategory'))}<select name="category">${options}</select></label>
+      <button class="button primary" type="submit">${e(t('searchButton'))}</button>
     </form>
   </section>
 
   <section class="card-grid">
-    ${pages.length ? pages.map(creatorCard).join('') : '<div class="empty">まだ条件に合うページがありません。</div>'}
+    ${pages.length ? pages.map((page) => creatorCard(page, lang)).join('') : `<div class="empty">${e(t('noPages'))}</div>`}
   </section>
 
-  ${rankingSection(dailyRanking, biggestSupports)}
+  ${rankingSection(dailyRanking, biggestSupports, lang)}
 
   <section class="panel how-it-works">
-    <h2>支援の流れ</h2>
+    <h2>${e(t('howTitle'))}</h2>
     <ol>
-      <li><strong>金額を決める</strong><span>受ける人は価格を設定しません。</span></li>
-      <li><strong>カードで送る</strong><span>会員登録なしで支払えます。手数料15%を差し引いた85%が受ける人へ渡ります。</span></li>
-      <li><strong>記録が残る</strong><span>感謝、支援の記録、任意の近況が返ってくることがありますが、どれも約束ではありません。</span></li>
+      <li><strong>${e(t('how1Title'))}</strong><span>${e(t('how1Body'))}</span></li>
+      <li><strong>${e(t('how2Title'))}</strong><span>${e(t('how2Body'))}</span></li>
+      <li><strong>${e(t('how3Title'))}</strong><span>${e(t('how3Body'))}</span></li>
     </ol>
   </section>`;
 }
@@ -180,254 +194,277 @@ function linkList(links) {
   return `<div class="sns-links">${links.map((link) => `<a href="${e(link.url)}" target="_blank" rel="noopener noreferrer">${e(link.service)}</a>`).join('')}</div>`;
 }
 
-function publicPage({ page, posts, recentSupports, supportMessages = [], user, isOwner: isOwnerOverride, csrfToken, paymentReady, paymentUnavailableReason }) {
+function publicPage({ page, posts, recentSupports, supportMessages = [], user, isOwner: isOwnerOverride, csrfToken, paymentReady, paymentUnavailableReason, lang = 'ja' }) {
+  const t = makeT(lang);
   const isOwner = typeof isOwnerOverride === 'boolean'
     ? isOwnerOverride
     : user && Number(user.id) === Number(page.user_id);
+  const jpyNote = t('jpyNote') ? `<p class="fine-print">${e(t('jpyNote'))}</p>` : '';
   const supportPanel = isOwner
-    ? '<div class="notice">これは自分のページです。自分のページへ支援することはできません。</div>'
+    ? `<div class="notice">${e(t('ownPageNotice'))}</div>`
     : paymentReady
       ? `<form class="support-form" method="post" action="/pages/${e(page.id)}/support">
           ${csrfField(csrfToken)}
-          <label>支援金額（円）<input id="support-amount" name="amount" type="number" min="100" max="1000000" step="1" required placeholder="100〜1,000,000"></label>
-          <div class="quick-amounts" aria-label="金額の例">
-            ${[500, 1000, 3000, 10000].map((amount) => `<button type="button" data-amount="${amount}">¥${amount.toLocaleString('ja-JP')}</button>`).join('')}
+          <label>${e(t('supportAmount'))}<input id="support-amount" name="amount" type="number" min="100" max="1000000" step="1" required placeholder="${e(t('amountPlaceholder'))}"></label>
+          <div class="quick-amounts" aria-label="${e(t('quickAmountsLabel'))}">
+            ${[500, 1000, 3000, 10000].map((amount) => `<button type="button" data-amount="${amount}">¥${amount.toLocaleString(lang === 'en' ? 'en-US' : 'ja-JP')}</button>`).join('')}
           </div>
           <dl class="breakdown">
-            <div><dt>受ける人へ（85%）</dt><dd id="creator-share">¥0</dd></div>
-            <div><dt>運営手数料（15%）</dt><dd id="platform-fee">¥0</dd></div>
+            <div><dt>${e(t('toCreator'))}</dt><dd id="creator-share">¥0</dd></div>
+            <div><dt>${e(t('platformFee'))}</dt><dd id="platform-fee">¥0</dd></div>
           </dl>
-          <label>ニックネーム（任意）<input name="supporterName" maxlength="30" autocomplete="name" placeholder="ランキングやページに残る名前"></label>
-          <label>応援メッセージ（任意）<textarea name="message" maxlength="200" rows="3" placeholder="応援のひとこと"></textarea></label>
-          <label class="check"><input type="checkbox" name="showInRanking" value="true" checked> ランキングに名前と金額を表示する</label>
-          <label class="check"><input type="checkbox" name="confirmedAdult" value="true" required> 18歳以上です</label>
-          <p class="fine-print">支援は贈与であり、物品・サービス・特典などの対価は約束されません。金額をよく確認してください。</p>
-          <button class="button primary wide" type="submit">支援へ進む</button>
+          <label>${e(t('nickname'))}<input name="supporterName" maxlength="30" autocomplete="name" placeholder="${e(t('nicknamePlaceholder'))}"></label>
+          <label>${e(t('supportMessage'))}<textarea name="message" maxlength="200" rows="3" placeholder="${e(t('supportMessagePlaceholder'))}"></textarea></label>
+          <label class="check"><input type="checkbox" name="showInRanking" value="true" checked> ${e(t('showInRanking'))}</label>
+          <label class="check"><input type="checkbox" name="confirmedAdult" value="true" required> ${e(t('confirmAdult'))}</label>
+          <p class="fine-print">${e(t('supportFinePrint'))}</p>
+          ${jpyNote}
+          <button class="button primary wide" type="submit">${e(t('supportProceed'))}</button>
         </form>`
-      : `<div class="notice">${e(paymentUnavailableReason || '現在、受け取り準備中です。')}</div>`;
+      : `<div class="notice">${e(paymentUnavailableReason || t('paymentNotReadyDefault'))}</div>`;
 
   return `
   <article class="profile" style="--accent:${e(page.color)}">
     <header class="profile-header">
-      <span class="category">${e(page.category)}</span>
+      <span class="category">${e(categoryLabel(page.category, lang))}</span>
       <h1>${e(page.name)}</h1>
       <p class="tagline large">${e(page.tagline)}</p>
       <p class="activity">${e(page.activity)}</p>
       ${linkList(page.links)}
     </header>
     <dl class="stats hero-stats">
-      <div><dt>支援者数</dt><dd>${Number(page.supporter_count || 0).toLocaleString('ja-JP')}</dd></div>
-      <div><dt>支援を受けた回数</dt><dd>${Number(page.support_count || 0).toLocaleString('ja-JP')}</dd></div>
-      <div><dt>支援総額</dt><dd>${formatYen(page.total_received)}</dd></div>
+      <div><dt>${e(t('supporters'))}</dt><dd>${num(page.supporter_count, lang)}</dd></div>
+      <div><dt>${e(t('supportCountReceived'))}</dt><dd>${num(page.support_count, lang)}</dd></div>
+      <div><dt>${e(t('totalReceived'))}</dt><dd>${formatYen(page.total_received, lang)}</dd></div>
     </dl>
     <div class="profile-columns">
       <section class="panel">
-        <h2>自己紹介</h2>
+        <h2>${e(t('bio'))}</h2>
         <p class="preserve-lines">${e(page.bio)}</p>
-        <h2>近況</h2>
-        ${posts.length ? posts.map((post) => `<article class="post"><time>${e(formatDate(post.created_at))}</time><p>${e(post.body)}</p></article>`).join('') : '<p class="muted">まだ近況はありません。</p>'}
+        <h2>${e(t('updates'))}</h2>
+        ${posts.length ? posts.map((post) => `<article class="post"><time>${e(formatDate(post.created_at, lang))}</time><p>${e(post.body)}</p></article>`).join('') : `<p class="muted">${e(t('noUpdates'))}</p>`}
       </section>
       <aside class="panel support-panel">
-        <h2>支援する</h2>
+        <h2>${e(t('supportHeading'))}</h2>
         ${supportPanel}
       </aside>
     </div>
     ${supportMessages.length ? `<section class="panel">
-      <h2>応援メッセージ</h2>
-      <ul class="support-list">${supportMessages.map((support) => `<li><div><strong>${e(support.supporter_name || '匿名')}</strong> <span class="support-amount">${formatYen(support.amount)}</span><time>${e(formatDateOnly(support.confirmed_at || support.created_at))}</time></div><p>${e(support.message)}</p></li>`).join('')}</ul>
+      <h2>${e(t('supportMessages'))}</h2>
+      <ul class="support-list">${supportMessages.map((support) => `<li><div><strong>${e(support.supporter_name || t('anonymous'))}</strong> <span class="support-amount">${formatYen(support.amount, lang)}</span><time>${e(formatDateOnly(support.confirmed_at || support.created_at, lang))}</time></div><p>${e(support.message)}</p></li>`).join('')}</ul>
     </section>` : ''}
     <section class="panel">
-      <h2>最近の支援</h2>
-      ${recentSupports.length ? `<ul class="support-list">${recentSupports.map((support) => `<li><div><strong>${e(support.supporter_name || '匿名の支援者')}</strong><time>${e(formatDate(support.confirmed_at || support.created_at))}</time></div>${support.message ? `<p>${e(support.message)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="muted">まだ支援の記録はありません。</p>'}
+      <h2>${e(t('recentSupports'))}</h2>
+      ${recentSupports.length ? `<ul class="support-list">${recentSupports.map((support) => `<li><div><strong>${e(support.supporter_name || t('anonymousSupporter'))}</strong><time>${e(formatDate(support.confirmed_at || support.created_at, lang))}</time></div>${support.message ? `<p>${e(support.message)}</p>` : ''}</li>`).join('')}</ul>` : `<p class="muted">${e(t('noSupportRecords'))}</p>`}
     </section>
   </article>`;
 }
 
-function authPage({ kind, csrfToken, values = {} }) {
+function authPage({ kind, csrfToken, values = {}, lang = 'ja' }) {
+  const t = makeT(lang);
   const isRegister = kind === 'register';
+  const agreeLine = lang === 'en'
+    ? `${e(t('agreeTermsPrefix'))}<a href="/terms" target="_blank" rel="noopener">${e(t('linkTerms'))}</a> and <a href="/privacy" target="_blank" rel="noopener">${e(t('linkPrivacy'))}</a>`
+    : `<a href="/terms" target="_blank" rel="noopener">${e(t('linkTerms'))}</a>と<a href="/privacy" target="_blank" rel="noopener">${e(t('linkPrivacy'))}</a>${e(t('agreeTerms'))}`;
   return `<section class="form-shell">
-    <p class="eyebrow">${isRegister ? 'CREATE ACCOUNT' : 'WELCOME BACK'}</p>
-    <h1>${isRegister ? 'ページ作成者として登録' : 'ログイン'}</h1>
-    <p class="muted">アカウントが必要なのは、ページを作る人だけです。支援する人は登録なしで支払えます。</p>
+    <p class="eyebrow">${isRegister ? e(t('registerEyebrow')) : e(t('loginEyebrow'))}</p>
+    <h1>${isRegister ? e(t('registerTitle')) : e(t('loginTitle'))}</h1>
+    <p class="muted">${e(t('authNote'))}</p>
     <form method="post" action="${isRegister ? '/register' : '/login'}" class="stack-form">
       ${csrfField(csrfToken)}
-      ${isRegister ? `<label>表示名<input name="displayName" maxlength="40" required value="${e(values.displayName || '')}"></label>` : ''}
-      <label>メールアドレス<input name="email" type="email" maxlength="254" required autocomplete="email" value="${e(values.email || '')}"></label>
-      <label>パスワード<input name="password" type="password" minlength="8" maxlength="128" required autocomplete="${isRegister ? 'new-password' : 'current-password'}"></label>
+      ${isRegister ? `<label>${e(t('displayName'))}<input name="displayName" maxlength="40" required value="${e(values.displayName || '')}"></label>` : ''}
+      <label>${e(t('email'))}<input name="email" type="email" maxlength="254" required autocomplete="email" value="${e(values.email || '')}"></label>
+      <label>${e(t('password'))}<input name="password" type="password" minlength="8" maxlength="128" required autocomplete="${isRegister ? 'new-password' : 'current-password'}"></label>
       ${isRegister ? `
-        <label class="check"><input type="checkbox" name="agreedToTerms" value="true" required> <a href="/terms" target="_blank" rel="noopener">利用規約</a>と<a href="/privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意します</label>
-        <label class="check"><input type="checkbox" name="confirmedAdult" value="true" required> 18歳以上です</label>` : ''}
-      <button class="button primary wide" type="submit">${isRegister ? '登録する' : 'ログイン'}</button>
+        <label class="check"><input type="checkbox" name="agreedToTerms" value="true" required> ${agreeLine}</label>
+        <label class="check"><input type="checkbox" name="confirmedAdult" value="true" required> ${e(t('confirmAdult'))}</label>` : ''}
+      <button class="button primary wide" type="submit">${isRegister ? e(t('registerButton')) : e(t('loginButton'))}</button>
     </form>
-    <p>${isRegister ? 'すでに登録している方は <a href="/login">ログイン</a>' : '初めての方は <a href="/register">ページ作成者として登録</a>'}</p>
+    <p>${isRegister ? `${e(t('toLogin'))} <a href="/login">${e(t('loginTitle'))}</a>` : `${e(t('toRegister'))} <a href="/register">${e(t('registerLinkText'))}</a>`}</p>
   </section>`;
 }
 
-function pageForm({ csrfToken, page = null, values = {} }) {
+function pageForm({ csrfToken, page = null, values = {}, lang = 'ja' }) {
+  const t = makeT(lang);
   const source = { ...(page || {}), ...values };
   const linksByKey = {};
   for (const link of source.links || []) linksByKey[link.key] = link.url;
   if (values.links) for (const link of values.links) linksByKey[link.key] = link.url;
-  const categoryOptions = CATEGORIES.map((category) => `<option value="${e(category)}"${source.category === category ? ' selected' : ''}>${e(category)}</option>`).join('');
+  const categoryOptions = CATEGORIES.map((category) => `<option value="${e(category)}"${source.category === category ? ' selected' : ''}>${e(categoryLabel(category, lang))}</option>`).join('');
   return `<section class="form-shell wide-form">
-    <p class="eyebrow">${page ? 'EDIT PAGE' : 'NEW PAGE'}</p>
-    <h1>${page ? 'ページを編集' : 'ページを作る'}</h1>
-    <p class="muted">価格は設定しません。支援金額は、応援する人が決めます。1つのアカウントで複数のページを作れます。</p>
+    <p class="eyebrow">${page ? e(t('editPageEyebrow')) : e(t('newPageEyebrow'))}</p>
+    <h1>${page ? e(t('editPageTitle')) : e(t('newPageTitle'))}</h1>
+    <p class="muted">${e(t('pageFormNote'))}</p>
     <form method="post" action="${page ? `/pages/${page.id}/edit` : '/pages'}" class="stack-form">
       ${csrfField(csrfToken)}
-      <label>ページ名・名前<input name="name" maxlength="40" required value="${e(source.name || '')}"></label>
-      <label>ひとこと<input name="tagline" maxlength="60" required value="${e(source.tagline || '')}" placeholder="何をしている人か、短く"></label>
-      <label>活動・目標<input name="activity" maxlength="80" required value="${e(source.activity || '')}"></label>
-      <label>カテゴリ<select name="category" required>${categoryOptions}</select></label>
-      <label>自己紹介<textarea name="bio" maxlength="600" rows="7" required>${e(source.bio || '')}</textarea></label>
-      <label>テーマカラー<input name="color" type="color" value="${e(source.color || '#0f766e')}"></label>
-      <fieldset><legend>SNSリンク（任意）</legend>
+      <label>${e(t('pageName'))}<input name="name" maxlength="40" required value="${e(source.name || '')}"></label>
+      <label>${e(t('pageTagline'))}<input name="tagline" maxlength="60" required value="${e(source.tagline || '')}" placeholder="${e(t('pageTaglinePlaceholder'))}"></label>
+      <label>${e(t('pageActivity'))}<input name="activity" maxlength="80" required value="${e(source.activity || '')}"></label>
+      <label>${e(t('pageCategory'))}<select name="category" required>${categoryOptions}</select></label>
+      <label>${e(t('pageBio'))}<textarea name="bio" maxlength="600" rows="7" required>${e(source.bio || '')}</textarea></label>
+      <label>${e(t('pageColor'))}<input name="color" type="color" value="${e(source.color || '#0f766e')}"></label>
+      <fieldset><legend>${e(t('snsLinks'))}</legend>
         ${SNS_SERVICES.map((service) => `<label>${e(service.label)} URL<input name="link_${e(service.key)}" type="url" maxlength="500" placeholder="https://" value="${e(linksByKey[service.key] || '')}"></label>`).join('')}
       </fieldset>
-      <button class="button primary wide" type="submit">${page ? '保存する' : 'ページを作る'}</button>
+      <button class="button primary wide" type="submit">${page ? e(t('saveButton')) : e(t('createPageButton'))}</button>
     </form>
     ${page ? `<div class="danger-zone">
-      <h2>ページの削除</h2>
-      <p class="muted">このページを削除すると、公開ページ、近況の投稿、支援の記録も一緒に消えます。元には戻せません。</p>
-      <a class="button danger wide" href="/pages/${page.id}/delete">このページを削除する</a>
+      <h2>${e(t('deleteZoneTitle'))}</h2>
+      <p class="muted">${e(t('deleteZoneBody'))}</p>
+      <a class="button danger wide" href="/pages/${page.id}/delete">${e(t('deleteZoneButton'))}</a>
     </div>` : ''}
   </section>`;
 }
 
-function pageDeleteConfirm({ csrfToken, page }) {
+function pageDeleteConfirm({ csrfToken, page, lang = 'ja' }) {
+  const t = makeT(lang);
+  const body = lang === 'en'
+    ? `“${e(page.name)}”${e(t('deleteBodySuffix'))}`
+    : `「${e(page.name)}」${e(t('deleteBodySuffix'))}`;
   return `<section class="form-shell">
-    <p class="eyebrow">DELETE PAGE</p>
-    <h1>ページを削除しますか？</h1>
-    <p>「${e(page.name)}」を削除します。公開ページは見られなくなり、このページの近況の投稿と支援の記録も一緒に消えます。削除は取り消せません。</p>
-    <p class="muted">すでに入金された支援そのものはStripe側の処理であり、この操作で返金は行われません。</p>
+    <p class="eyebrow">${e(t('deleteEyebrow'))}</p>
+    <h1>${e(t('deleteTitle'))}</h1>
+    <p>${body}</p>
+    <p class="muted">${e(t('deleteNote'))}</p>
     <form method="post" action="/pages/${page.id}/delete" class="stack-form">
       ${csrfField(csrfToken)}
-      <button class="button danger wide" type="submit">削除する</button>
+      <button class="button danger wide" type="submit">${e(t('deleteButton'))}</button>
     </form>
-    <p><a href="/pages/${page.id}/edit">編集に戻る</a></p>
+    <p><a href="/pages/${page.id}/edit">${e(t('backToEdit'))}</a></p>
   </section>`;
 }
 
-function statusLabel(support) {
-  if (support.status === 'pending') return '決済確認待ち';
-  if (support.status === 'failed') return '決済失敗';
-  if (support.status === 'cancelled') return 'キャンセル';
-  if (support.status === 'refunded') return '返金済み';
-  return supportAvailability(support) === 'available' ? '受取可能' : '保留中';
+function statusLabel(support, lang = 'ja') {
+  const t = makeT(lang);
+  if (support.status === 'pending') return t('statusPending');
+  if (support.status === 'failed') return t('statusFailed');
+  if (support.status === 'cancelled') return t('statusCancelled');
+  if (support.status === 'refunded') return t('statusRefunded');
+  return supportAvailability(support) === 'available' ? t('statusAvailable') : t('statusHolding');
 }
 
-function dashboard({ user, pages, supports, totals, csrfToken }) {
+function dashboard({ user, pages, supports, totals, csrfToken, lang = 'ja' }) {
+  const t = makeT(lang);
   const connectReady = user.stripe_charges_enabled && user.stripe_payouts_enabled;
   const connectPanel = connectReady
-    ? `<p class="success-text">Stripeの受け取り設定は完了しています。</p>
-       <form method="post" action="/connect/dashboard">${csrfField(csrfToken)}<button class="button secondary" type="submit">Stripeダッシュボードを開く</button></form>`
-    : `<p>支援を受け取るには、Stripeで本人確認と口座登録を完了してください。情報はStripe側で扱われ、このサービスはカード情報や身分証画像を受け取りません。</p>
-       <form method="post" action="/connect/onboard">${csrfField(csrfToken)}<button class="button primary" type="submit">${user.stripe_account_id ? 'Stripe受け取り設定を続ける' : 'Stripe受け取り設定を始める'}</button></form>`;
+    ? `<p class="success-text">${e(t('connectReady'))}</p>
+       <form method="post" action="/connect/dashboard">${csrfField(csrfToken)}<button class="button secondary" type="submit">${e(t('connectOpenDashboard'))}</button></form>`
+    : `<p>${e(t('connectIntro'))}</p>
+       <form method="post" action="/connect/onboard">${csrfField(csrfToken)}<button class="button primary" type="submit">${user.stripe_account_id ? e(t('connectContinue')) : e(t('connectStart'))}</button></form>`;
 
   return `<section class="dashboard">
     <div class="dashboard-heading">
-      <div><p class="eyebrow">MY PAGE</p><h1>${e(user.display_name)}さんのマイページ</h1><p class="muted">${e(user.email)}</p></div>
-      <div class="heading-actions"><a class="button primary" href="/pages/new">新しいページを作る</a><form method="post" action="/logout">${csrfField(csrfToken)}<button class="button ghost" type="submit">ログアウト</button></form></div>
+      <div><p class="eyebrow">MY PAGE</p><h1>${e(user.display_name)}${e(t('myPageSuffix'))}</h1><p class="muted">${e(user.email)}</p></div>
+      <div class="heading-actions"><a class="button primary" href="/pages/new">${e(t('newPageButton'))}</a><form method="post" action="/logout">${csrfField(csrfToken)}<button class="button ghost" type="submit">${e(t('logout'))}</button></form></div>
     </div>
 
-    <section class="panel connect-panel"><h2>受け取り設定</h2>${connectPanel}</section>
+    <section class="panel connect-panel"><h2>${e(t('connectHeading'))}</h2>${connectPanel}</section>
 
     <dl class="stats dashboard-stats">
-      <div><dt>支援総額</dt><dd>${formatYen(totals.total_received)}</dd></div>
-      <div><dt>あなたの受取分（85%）</dt><dd>${formatYen(totals.total_creator_amount)}</dd></div>
-      <div><dt>保留中</dt><dd>${formatYen(totals.holding_amount)}</dd></div>
-      <div><dt>受取可能</dt><dd>${formatYen(totals.available_amount)}</dd></div>
+      <div><dt>${e(t('totalReceived'))}</dt><dd>${formatYen(totals.total_received, lang)}</dd></div>
+      <div><dt>${e(t('yourShare'))}</dt><dd>${formatYen(totals.total_creator_amount, lang)}</dd></div>
+      <div><dt>${e(t('holding'))}</dt><dd>${formatYen(totals.holding_amount, lang)}</dd></div>
+      <div><dt>${e(t('available'))}</dt><dd>${formatYen(totals.available_amount, lang)}</dd></div>
     </dl>
 
     <section>
-      <h2>自分のページ</h2>
+      <h2>${e(t('myPages'))}</h2>
       <div class="card-grid">
       ${pages.length ? pages.map((page) => `<article class="creator-card" style="--accent:${e(page.color)}">
-        <span class="category">${e(page.category)}</span><h3><a href="/pages/${e(page.id)}">${e(page.name)}</a></h3>
+        <span class="category">${e(categoryLabel(page.category, lang))}</span><h3><a href="/pages/${e(page.id)}">${e(page.name)}</a></h3>
         <p>${e(page.tagline)}</p>
-        <dl class="stats compact"><div><dt>支援者数</dt><dd>${page.supporter_count}</dd></div><div><dt>回数</dt><dd>${page.support_count}</dd></div><div><dt>総額</dt><dd>${formatYen(page.total_received)}</dd></div></dl>
-        <div class="card-actions"><a href="/pages/${e(page.id)}">公開ページ</a><a href="/pages/${e(page.id)}/edit">編集</a></div>
-        <form method="post" action="/pages/${e(page.id)}/posts" class="post-form">${csrfField(csrfToken)}<label>近況を書く<textarea name="body" maxlength="280" rows="2" required placeholder="任意の近況です"></textarea></label><button class="button secondary" type="submit">投稿</button></form>
-      </article>`).join('') : '<div class="empty">まだページがありません。</div>'}
+        <dl class="stats compact"><div><dt>${e(t('supporters'))}</dt><dd>${page.supporter_count}</dd></div><div><dt>${e(t('countLabel'))}</dt><dd>${page.support_count}</dd></div><div><dt>${e(t('totalReceived'))}</dt><dd>${formatYen(page.total_received, lang)}</dd></dl>
+        <div class="card-actions"><a href="/pages/${e(page.id)}">${e(t('publicPage'))}</a><a href="/pages/${e(page.id)}/edit">${e(t('edit'))}</a></div>
+        <form method="post" action="/pages/${e(page.id)}/posts" class="post-form">${csrfField(csrfToken)}<label>${e(t('writeUpdate'))}<textarea name="body" maxlength="280" rows="2" required placeholder="${e(t('writeUpdatePlaceholder'))}"></textarea></label><button class="button secondary" type="submit">${e(t('postButton'))}</button></form>
+      </article>`).join('') : `<div class="empty">${e(t('noOwnPages'))}</div>`}
       </div>
     </section>
 
     <section class="panel">
-      <h2>受け取った支援</h2>
-      ${supports.length ? `<div class="table-wrap"><table><thead><tr><th>日時</th><th>ページ</th><th>支援者</th><th>支援額</th><th>手数料</th><th>受取分</th><th>状態</th><th>受取可能日</th></tr></thead><tbody>
-        ${supports.map((support) => `<tr><td>${e(formatDate(support.created_at))}</td><td>${e(support.page_name)}</td><td>${e(support.supporter_name || '匿名の支援者')}</td><td>${formatYen(support.amount)}</td><td>${formatYen(support.fee_amount)}</td><td>${formatYen(support.creator_amount)}</td><td><span class="status">${e(statusLabel(support))}</span></td><td>${support.available_at ? e(formatDate(support.available_at)) : '-'}</td></tr>`).join('')}
-      </tbody></table></div>` : '<p class="muted">まだ支援はありません。</p>'}
+      <h2>${e(t('receivedSupports'))}</h2>
+      ${supports.length ? `<div class="table-wrap"><table><thead><tr><th>${e(t('thDate'))}</th><th>${e(t('thPage'))}</th><th>${e(t('thSupporter'))}</th><th>${e(t('thAmount'))}</th><th>${e(t('thFee'))}</th><th>${e(t('thShare'))}</th><th>${e(t('thStatus'))}</th><th>${e(t('thAvailableDate'))}</th></tr></thead><tbody>
+        ${supports.map((support) => `<tr><td>${e(formatDate(support.created_at, lang))}</td><td>${e(support.page_name)}</td><td>${e(support.supporter_name || t('anonymousSupporter'))}</td><td>${formatYen(support.amount, lang)}</td><td>${formatYen(support.fee_amount, lang)}</td><td>${formatYen(support.creator_amount, lang)}</td><td><span class="status">${e(statusLabel(support, lang))}</span></td><td>${support.available_at ? e(formatDate(support.available_at, lang)) : '-'}</td></tr>`).join('')}
+      </tbody></table></div>` : `<p class="muted">${e(t('noSupportsYet'))}</p>`}
     </section>
   </section>`;
 }
 
-function reportForm({ csrfToken, supportId = '', pageId = '' }) {
+function reportForm({ csrfToken, supportId = '', pageId = '', lang = 'ja' }) {
+  const t = makeT(lang);
   return `<section class="form-shell wide-form">
-    <p class="eyebrow">REPORT</p>
-    <h1>トラブル報告</h1>
-    <p class="muted">運営が対応するのは、不正利用、未成年の利用、なりすましなどです。利用者同士の感情に関する行き違いは、当事者間で解決してください。</p>
+    <p class="eyebrow">${e(t('reportEyebrow'))}</p>
+    <h1>${e(t('reportTitle'))}</h1>
+    <p class="muted">${e(t('reportNote'))}</p>
     <form method="post" action="/reports" class="stack-form">
       ${csrfField(csrfToken)}
-      <label>分類<select name="category" required>${REPORT_CATEGORIES.map((category) => `<option value="${e(category)}">${e(category)}</option>`).join('')}</select></label>
+      <label>${e(t('reportCategory'))}<select name="category" required>${REPORT_CATEGORIES.map((category) => `<option value="${e(category)}">${e(reportCategoryLabel(category, lang))}</option>`).join('')}</select></label>
       <div class="two-col">
-        <label>対象の支援ID（分かる場合）<input name="supportId" type="number" min="1" step="1" value="${e(supportId)}" placeholder="完了画面の支援ID"></label>
-        <label>対象ページID（分かる場合）<input name="pageId" type="number" min="1" step="1" value="${e(pageId)}"></label>
+        <label>${e(t('reportSupportId'))}<input name="supportId" type="number" min="1" step="1" value="${e(supportId)}" placeholder="${e(t('reportSupportIdPlaceholder'))}"></label>
+        <label>${e(t('reportPageId'))}<input name="pageId" type="number" min="1" step="1" value="${e(pageId)}"></label>
       </div>
-      <label>対象を特定する情報<textarea name="targetInfo" maxlength="300" rows="3" required placeholder="支援した日時、支援先のページ名など"></textarea></label>
-      <label>お名前（任意）<input name="reporterName" maxlength="40"></label>
-      <label>連絡先（任意）<input name="contact" maxlength="120" placeholder="メールアドレスなど"></label>
-      <label>内容<textarea name="body" maxlength="1000" rows="6" required></textarea></label>
-      <button class="button primary wide" type="submit">報告する</button>
+      <label>${e(t('reportTargetInfo'))}<textarea name="targetInfo" maxlength="300" rows="3" required placeholder="${e(t('reportTargetInfoPlaceholder'))}"></textarea></label>
+      <label>${e(t('reportName'))}<input name="reporterName" maxlength="40"></label>
+      <label>${e(t('reportContact'))}<input name="contact" maxlength="120" placeholder="${e(t('reportContactPlaceholder'))}"></label>
+      <label>${e(t('reportBody'))}<textarea name="body" maxlength="1000" rows="6" required></textarea></label>
+      <button class="button primary wide" type="submit">${e(t('reportSubmit'))}</button>
     </form>
   </section>`;
 }
 
-function mockCheckout({ support, page, token, csrfToken }) {
+function mockCheckout({ support, page, token, csrfToken, lang = 'ja' }) {
+  const t = makeT(lang);
+  const intro = lang === 'en'
+    ? `${e(t('mockWillSupport'))} <strong>${formatYen(support.amount, lang)}</strong> to ${e(page.name)}.`
+    : `${e(page.name)}${e(t('mockToSuffix'))} <strong>${formatYen(support.amount, lang)}</strong> ${e(t('mockWillSupport'))}`;
   return `<section class="form-shell checkout">
-    <p class="eyebrow">MOCK CHECKOUT</p>
-    <h1>モック決済の確認</h1>
-    <p>${e(page.name)}さんへ <strong>${formatYen(support.amount)}</strong> を支援します。</p>
+    <p class="eyebrow">${e(t('mockEyebrow'))}</p>
+    <h1>${e(t('mockTitle'))}</h1>
+    <p>${intro}</p>
     <dl class="breakdown">
-      <div><dt>受ける人へ（85%）</dt><dd>${formatYen(support.creator_amount)}</dd></div>
-      <div><dt>運営手数料（15%）</dt><dd>${formatYen(support.fee_amount)}</dd></div>
+      <div><dt>${e(t('toCreator'))}</dt><dd>${formatYen(support.creator_amount, lang)}</dd></div>
+      <div><dt>${e(t('platformFee'))}</dt><dd>${formatYen(support.fee_amount, lang)}</dd></div>
     </dl>
-    <p class="notice">これは画面と流れを確認するためのモックです。実際のカード決済は行われません。</p>
+    <p class="notice">${e(t('mockNotice'))}</p>
     <form method="post" action="/mock-checkout/${e(support.id)}/complete">
       ${csrfField(csrfToken)}<input type="hidden" name="token" value="${e(token)}">
-      <button class="button primary wide" type="submit">モック決済を完了する</button>
+      <button class="button primary wide" type="submit">${e(t('mockComplete'))}</button>
     </form>
     <form method="post" action="/mock-checkout/${e(support.id)}/cancel" class="spaced">
       ${csrfField(csrfToken)}<input type="hidden" name="token" value="${e(token)}">
-      <button class="button ghost wide" type="submit">キャンセルする</button>
+      <button class="button ghost wide" type="submit">${e(t('mockCancel'))}</button>
     </form>
   </section>`;
 }
 
-function supportStatus({ support, page }) {
+function supportStatus({ support, page, lang = 'ja' }) {
+  const t = makeT(lang);
   const heading = support.status === 'confirmed'
-    ? '支援が記録されました'
+    ? t('statusConfirmedH')
     : support.status === 'cancelled'
-      ? '支援はキャンセルされました'
+      ? t('statusCancelledH')
       : support.status === 'failed'
-        ? '決済を確認できませんでした'
-        : '決済結果を確認しています';
+        ? t('statusFailedH')
+        : t('statusPendingH');
   const detail = support.status === 'confirmed'
-    ? `${formatDate(support.available_at)}から受取可能として表示されます。`
+    ? `${t('statusConfirmedDetailPrefix')}${e(formatDate(support.available_at, lang))}${t('statusConfirmedDetailSuffix')}`
     : support.status === 'pending'
-      ? 'Stripeからの決済完了通知を受け取ると、支援記録が確定します。この画面を少し待って再読み込みしてください。'
-      : '詳しい状況は、対象の支援IDを添えてトラブル報告フォームからお知らせください。';
+      ? t('statusPendingDetail')
+      : t('statusOtherDetail');
+  const intro = lang === 'en'
+    ? `${e(t('toLabel'))} ${e(page.name)}: <strong>${formatYen(support.amount, lang)}</strong>`
+    : `${e(page.name)}${e(t('toLabel'))} <strong>${formatYen(support.amount, lang)}</strong>`;
   return `<section class="form-shell status-page">
     <p class="eyebrow">SUPPORT #${e(support.id)}</p>
     <h1>${e(heading)}</h1>
-    <p>${e(page.name)}さんへの支援 <strong>${formatYen(support.amount)}</strong></p>
+    <p>${intro}</p>
     <dl class="breakdown">
-      <div><dt>受ける人へ（85%）</dt><dd>${formatYen(support.creator_amount)}</dd></div>
-      <div><dt>運営手数料（15%）</dt><dd>${formatYen(support.fee_amount)}</dd></div>
-      <div><dt>状態</dt><dd>${e(statusLabel(support))}</dd></div>
+      <div><dt>${e(t('toCreator'))}</dt><dd>${formatYen(support.creator_amount, lang)}</dd></div>
+      <div><dt>${e(t('platformFee'))}</dt><dd>${formatYen(support.fee_amount, lang)}</dd></div>
+      <div><dt>${e(t('thStatusLabel'))}</dt><dd>${e(statusLabel(support, lang))}</dd></div>
     </dl>
     <p>${e(detail)}</p>
-    <p class="muted">支援ID：${e(support.id)}（報告時に使えます）</p>
-    <a class="button primary wide" href="/pages/${e(page.id)}">ページへ戻る</a>
+    <p class="muted">${e(t('supportIdNotePrefix'))}${e(support.id)}${e(t('supportIdNoteSuffix'))}</p>
+    <a class="button primary wide" href="/pages/${e(page.id)}">${e(t('backToPage'))}</a>
   </section>`;
 }
 
@@ -435,8 +472,9 @@ function legalPage({ html }) {
   return `<article class="legal panel">${html}</article>`;
 }
 
-function simplePage({ heading, body, href = '/', linkText = 'トップへ戻る' }) {
-  return `<section class="form-shell status-page"><h1>${e(heading)}</h1><p>${e(body)}</p><a class="button primary wide" href="${e(href)}">${e(linkText)}</a></section>`;
+function simplePage({ heading, body, href = '/', linkText, lang = 'ja' }) {
+  const t = makeT(lang);
+  return `<section class="form-shell status-page"><h1>${e(heading)}</h1><p>${e(body)}</p><a class="button primary wide" href="${e(href)}">${e(linkText || t('backToTop'))}</a></section>`;
 }
 
 module.exports = {

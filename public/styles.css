@@ -197,3 +197,7 @@ th { color: var(--muted); font-size: 0.82rem; }
   .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stats dd { font-size: 0.92rem; }
 }
+
+.lang-switch { display: inline-flex; gap: 0.4rem; align-items: center; margin-left: 0.6rem; font-size: 0.85em; }
+.lang-switch .lang-current { font-weight: 700; }
+.lang-switch a { opacity: 0.75; }
