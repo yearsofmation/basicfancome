@@ -113,6 +113,12 @@ if (!supportColumnNames.includes('show_in_ranking')) {
   db.exec('ALTER TABLE supports ADD COLUMN show_in_ranking INTEGER NOT NULL DEFAULT 1');
 }
 
+// 運営管理画面の対応状況。既存の報告はすべて「未対応（open）」として扱う。
+const reportColumnNames = db.prepare('PRAGMA table_info(reports)').all().map((column) => column.name);
+if (!reportColumnNames.includes('status')) {
+  db.exec("ALTER TABLE reports ADD COLUMN status TEXT NOT NULL DEFAULT 'open'");
+}
+
 function query(sql, ...params) {
   return db.prepare(sql).all(...params);
 }

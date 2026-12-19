@@ -36,6 +36,7 @@ const {
   verifyPassword,
   parseLinks,
   parseStoredLinks,
+  isAdminUser,
 } = require('./utils');
 
 const app = express();
@@ -146,6 +147,10 @@ app.use((req, res, next) => {
     if (owner) req.recognizedOwnerId = owner.id;
   }
 
+  // 運営管理画面（/admin）の可否は、ログイン中ユーザーのメールアドレスが
+  // 管理者リスト（環境変数 ADMIN_EMAILS、未設定時はデフォルト）に含まれるかで決まる。
+  req.isAdmin = isAdminUser(req.user);
+
   const flashRaw = req.cookies[FLASH_COOKIE];
   req.flash = null;
   if (flashRaw) {
@@ -192,6 +197,19 @@ function requireAuth(req, res, next) {
   return next();
 }
 
+// 管理者以外には管理画面の存在自体を漏らさないため、未ログイン・非管理者とも
+// 通常の404と同じ応答を返す。
+function requireAdmin(req, res, next) {
+  if (!req.user || !req.isAdmin) {
+    return render(req, res, 'ページが見つかりません', views.simplePage({
+      heading: tr(req, 'ページが見つかりませんでした'),
+      body: tr(req, 'URLを確認して、もう一度お試しください。'),
+      lang: req.lang,
+    }), 404);
+  }
+  return next();
+}
+
 const rateBuckets = new Map();
 function rateLimit(key, limit, windowMs) {
   return (req, res, next) => {
@@ -216,6 +234,7 @@ function render(req, res, title, content, status = 200) {
   res.status(status).type('html').send(views.layout({
     title: tr(req, title),
     user: req.user,
+    isAdmin: req.isAdmin,
     csrfToken: req.csrfToken,
     flash,
     paymentMode: stripeService.paymentMode,
@@ -906,6 +925,105 @@ app.post('/connect/dashboard', requireCsrf, requireAuth, async (req, res, next) 
     }
     const link = await stripeService.createExpressDashboardLink(req.user);
     return res.redirect(303, link.url);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.get('/admin', requireAdmin, (req, res) => {
+  const stats = {
+    page_count: get('SELECT COUNT(*) AS count FROM pages').count,
+    user_count: get('SELECT COUNT(*) AS count FROM users').count,
+    open_report_count: get("SELECT COUNT(*) AS count FROM reports WHERE status = 'open'").count,
+    ...get(
+      `SELECT COUNT(*) AS support_count, COALESCE(SUM(amount), 0) AS total_amount
+       FROM supports WHERE status = 'confirmed' AND payment_mode = '${currentPaymentMode}'`,
+    ),
+  };
+  const recentSupports = query(
+    `SELECT supports.*, pages.name AS page_name FROM supports
+     JOIN pages ON pages.id = supports.page_id
+     WHERE supports.payment_mode = '${currentPaymentMode}'
+     ORDER BY supports.id DESC LIMIT 50`,
+  );
+  return render(req, res, '運営管理', views.adminDashboard({ stats, recentSupports, lang: req.lang }));
+});
+
+app.get('/admin/reports', requireAdmin, (req, res) => {
+  const category = REPORT_CATEGORIES.includes(req.query.category) ? req.query.category : '';
+  const reports = category
+    ? query('SELECT * FROM reports WHERE category = ? ORDER BY id DESC', category)
+    : query('SELECT * FROM reports ORDER BY id DESC');
+  return render(req, res, '報告一覧', views.adminReports({ reports, category, lang: req.lang }));
+});
+
+app.get('/admin/reports/:id', requireAdmin, (req, res, next) => {
+  const report = get('SELECT * FROM reports WHERE id = ?', Number(req.params.id));
+  if (!report) {
+    const error = new Error('報告が見つかりませんでした。');
+    error.status = 404;
+    return next(error);
+  }
+  return render(req, res, '報告の詳細', views.adminReportDetail({ report, csrfToken: req.csrfToken, lang: req.lang }));
+});
+
+app.post('/admin/reports/:id/status', requireCsrf, requireAdmin, (req, res, next) => {
+  try {
+    const report = get('SELECT * FROM reports WHERE id = ?', Number(req.params.id));
+    if (!report) {
+      const error = new Error('報告が見つかりませんでした。');
+      error.status = 404;
+      throw error;
+    }
+    const status = req.body.status === 'done' ? 'done' : 'open';
+    run('UPDATE reports SET status = ? WHERE id = ?', status, report.id);
+    setFlash(res, '報告の状態を更新しました。');
+    return res.redirect(`/admin/reports/${report.id}`);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.get('/admin/pages', requireAdmin, (req, res) => {
+  const pages = query(
+    `SELECT p.id, p.name, p.created_at,
+            u.display_name AS creator_name, u.email AS creator_email,
+            COALESCE(s.support_count, 0) AS support_count,
+            COALESCE(s.total_received, 0) AS total_received
+     FROM pages p
+     JOIN users u ON u.id = p.user_id
+     LEFT JOIN (
+       SELECT page_id, COUNT(*) AS support_count, SUM(amount) AS total_received
+       FROM supports WHERE status = 'confirmed' AND payment_mode = '${currentPaymentMode}' GROUP BY page_id
+     ) s ON s.page_id = p.id
+     ORDER BY p.id ASC`,
+  );
+  return render(req, res, 'ページ一覧', views.adminPages({ pages, lang: req.lang }));
+});
+
+app.get('/admin/pages/:id/delete', requireAdmin, (req, res, next) => {
+  const page = get('SELECT * FROM pages WHERE id = ?', Number(req.params.id));
+  if (!page) {
+    const error = new Error('ページが見つかりませんでした。');
+    error.status = 404;
+    return next(error);
+  }
+  return render(req, res, 'ページを削除（運営）', views.adminPageDeleteConfirm({ csrfToken: req.csrfToken, page, lang: req.lang }));
+});
+
+app.post('/admin/pages/:id/delete', requireCsrf, requireAdmin, (req, res, next) => {
+  try {
+    const page = get('SELECT * FROM pages WHERE id = ?', Number(req.params.id));
+    if (!page) {
+      const error = new Error('ページが見つかりませんでした。');
+      error.status = 404;
+      throw error;
+    }
+    // 所有者による削除と同じ扱い：posts/supports は CASCADE で消え、
+    // reports.page_id は SET NULL で報告だけが残る。
+    run('DELETE FROM pages WHERE id = ?', page.id);
+    setFlash(res, 'ページを削除しました。');
+    return res.redirect('/admin/pages');
   } catch (error) {
     return next(error);
   }

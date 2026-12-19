@@ -188,6 +188,24 @@ function parseStoredLinks(raw) {
   }
 }
 
+// 運営管理画面（/admin）に入れるのは、管理者リストに載ったメールアドレスの
+// ログイン利用者だけ。リストは環境変数 ADMIN_EMAILS（カンマ区切り）で上書きでき、
+// 未設定・空のときは運営者本人のアカウントをデフォルトにする。
+const DEFAULT_ADMIN_EMAILS = ['yearsofmation@gmail.com'];
+
+function adminEmails(envValue = process.env.ADMIN_EMAILS) {
+  const parsed = String(envValue ?? '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  return parsed.length ? parsed : [...DEFAULT_ADMIN_EMAILS];
+}
+
+function isAdminUser(user, envValue) {
+  if (!user || !user.email) return false;
+  return adminEmails(envValue).includes(String(user.email).trim().toLowerCase());
+}
+
 function supportAvailability(support, now = new Date()) {
   if (!support || support.status !== 'confirmed') return support?.status || 'pending';
   return new Date(support.available_at).getTime() <= now.getTime() ? 'available' : 'holding';
@@ -222,6 +240,9 @@ module.exports = {
   hashPassword,
   verifyPassword,
   cleanText,
+  DEFAULT_ADMIN_EMAILS,
+  adminEmails,
+  isAdminUser,
   parseLinks,
   parseStoredLinks,
   supportAvailability,

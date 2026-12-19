@@ -36,7 +36,7 @@ function sponsorSection(t) {
   return `<div class="sponsor-list">${items}</div>`;
 }
 
-function layout({ title, user, csrfToken, flash, paymentMode, stripeKeyMode, content, lang = 'ja' }) {
+function layout({ title, user, isAdmin = false, csrfToken, flash, paymentMode, stripeKeyMode, content, lang = 'ja' }) {
   const t = makeT(lang);
   const flashHtml = flash ? `<div class="flash ${e(flash.type || 'info')}">${e(flash.message)}</div>` : '';
   const langSwitch = lang === 'en'
@@ -62,7 +62,7 @@ function layout({ title, user, csrfToken, flash, paymentMode, stripeKeyMode, con
     <nav>
       <a href="/">${e(t('navFind'))}</a>
       <a href="/report">${e(t('navReport'))}</a>
-      ${user ? `<a href="/dashboard">${e(t('navDashboard'))}</a>` : `<a href="/login">${e(t('navLogin'))}</a><a class="nav-cta" href="/register">${e(t('navCreate'))}</a>`}
+      ${user ? `<a href="/dashboard">${e(t('navDashboard'))}</a>${isAdmin ? `<a href="/admin">${e(t('navAdmin'))}</a>` : ''}` : `<a href="/login">${e(t('navLogin'))}</a><a class="nav-cta" href="/register">${e(t('navCreate'))}</a>`}
       <span class="lang-switch">${langSwitch}</span>
     </nav>
   </header>
@@ -482,6 +482,125 @@ function supportStatus({ support, page, lang = 'ja' }) {
   </section>`;
 }
 
+function reportStatusBadge(report, lang = 'ja') {
+  const t = makeT(lang);
+  const done = report.status === 'done';
+  return `<span class="status${done ? '' : ' status-open'}">${e(done ? t('adminStatusDone') : t('adminStatusOpen'))}</span>`;
+}
+
+function adminNav(lang = 'ja') {
+  const t = makeT(lang);
+  return `<nav class="admin-nav">
+    <a href="/admin">${e(t('adminTitle'))}</a>
+    <a href="/admin/reports">${e(t('adminReports'))}</a>
+    <a href="/admin/pages">${e(t('adminPages'))}</a>
+  </nav>`;
+}
+
+function adminDashboard({ stats, recentSupports, lang = 'ja' }) {
+  const t = makeT(lang);
+  return `<section class="dashboard">
+    <p class="eyebrow">${e(t('adminEyebrow'))}</p>
+    <h1>${e(t('adminTitle'))}</h1>
+    ${adminNav(lang)}
+    <dl class="stats dashboard-stats">
+      <div><dt>${e(t('adminStatPages'))}</dt><dd>${num(stats.page_count, lang)}</dd></div>
+      <div><dt>${e(t('adminStatUsers'))}</dt><dd>${num(stats.user_count, lang)}</dd></div>
+      <div><dt>${e(t('adminStatSupports'))}</dt><dd>${num(stats.support_count, lang)}</dd></div>
+      <div><dt>${e(t('adminStatTotal'))}</dt><dd>${formatYen(stats.total_amount, lang)}</dd></div>
+      <div><dt>${e(t('adminStatOpenReports'))}</dt><dd>${num(stats.open_report_count, lang)}</dd></div>
+    </dl>
+    <section class="panel">
+      <h2>${e(t('adminRecentSupports'))}</h2>
+      ${recentSupports.length ? `<div class="table-wrap"><table><thead><tr><th>${e(t('thDate'))}</th><th>${e(t('thPage'))}</th><th>${e(t('thSupporter'))}</th><th>${e(t('thAmount'))}</th><th>${e(t('thStatus'))}</th></tr></thead><tbody>
+        ${recentSupports.map((support) => `<tr><td>${e(formatDate(support.created_at, lang))}</td><td><a href="/pages/${e(support.page_id)}">${e(support.page_name)}</a></td><td>${e(support.supporter_name || t('anonymousSupporter'))}</td><td>${formatYen(support.amount, lang)}</td><td><span class="status">${e(statusLabel(support, lang))}</span></td></tr>`).join('')}
+      </tbody></table></div>` : `<p class="muted">${e(t('adminNoSupports'))}</p>`}
+    </section>
+  </section>`;
+}
+
+function adminReports({ reports, category = '', lang = 'ja' }) {
+  const t = makeT(lang);
+  const options = ['', ...REPORT_CATEGORIES].map((value) => {
+    const selected = (category || '') === value ? ' selected' : '';
+    const label = value === '' ? t('adminReportsAll') : reportCategoryLabel(value, lang);
+    return `<option value="${e(value)}"${selected}>${e(label)}</option>`;
+  }).join('');
+  return `<section class="dashboard">
+    <p class="eyebrow">${e(t('adminEyebrow'))}</p>
+    <h1>${e(t('adminReports'))}</h1>
+    ${adminNav(lang)}
+    <form class="search-form admin-filter" method="get" action="/admin/reports">
+      <label>${e(t('adminThCategory'))}<select name="category">${options}</select></label>
+      <button class="button primary" type="submit">${e(t('adminFilter'))}</button>
+    </form>
+    ${reports.length ? `<div class="table-wrap"><table><thead><tr><th>${e(t('adminThId'))}</th><th>${e(t('adminThCreated'))}</th><th>${e(t('adminThCategory'))}</th><th>${e(t('adminThTarget'))}</th><th>${e(t('adminThContact'))}</th><th>${e(t('adminThStatus'))}</th><th></th></tr></thead><tbody>
+      ${reports.map((report) => `<tr><td>${e(report.id)}</td><td>${e(formatDate(report.created_at, lang))}</td><td>${e(reportCategoryLabel(report.category, lang))}</td><td>${e(report.target_info)}</td><td>${e(report.contact || '-')}</td><td>${reportStatusBadge(report, lang)}</td><td><a href="/admin/reports/${e(report.id)}">${e(t('adminViewDetail'))}</a></td></tr>`).join('')}
+    </tbody></table></div>` : `<p class="muted">${e(t('adminNoReports'))}</p>`}
+  </section>`;
+}
+
+function adminReportDetail({ report, csrfToken, lang = 'ja' }) {
+  const t = makeT(lang);
+  const done = report.status === 'done';
+  return `<section class="dashboard">
+    <p class="eyebrow">${e(t('adminEyebrow'))}</p>
+    <h1>${e(t('adminReportDetail'))} #${e(report.id)}</h1>
+    ${adminNav(lang)}
+    <section class="panel">
+      <dl class="stats compact">
+        <div><dt>${e(t('adminThCategory'))}</dt><dd>${e(reportCategoryLabel(report.category, lang))}</dd></div>
+        <div><dt>${e(t('adminThStatus'))}</dt><dd>${reportStatusBadge(report, lang)}</dd></div>
+        <div><dt>${e(t('adminThCreated'))}</dt><dd>${e(formatDate(report.created_at, lang))}</dd></div>
+      </dl>
+      <dl class="admin-detail">
+        <dt>${e(t('adminThTarget'))}</dt><dd class="preserve-lines">${e(report.target_info)}</dd>
+        <dt>${e(t('adminThReporter'))}</dt><dd>${e(report.reporter_name || '-')}</dd>
+        <dt>${e(t('adminThContact'))}</dt><dd>${e(report.contact || '-')}</dd>
+        ${report.page_id ? `<dt>${e(t('adminThPage'))}</dt><dd><a href="/pages/${e(report.page_id)}">PAGE ${e(report.page_id)}</a></dd>` : ''}
+        ${report.support_id ? `<dt>${e(t('adminThSupport'))}</dt><dd>#${e(report.support_id)}</dd>` : ''}
+        <dt>${e(t('adminThBody'))}</dt><dd class="preserve-lines">${e(report.body)}</dd>
+      </dl>
+      <form method="post" action="/admin/reports/${e(report.id)}/status" class="spaced">
+        ${csrfField(csrfToken)}
+        <input type="hidden" name="status" value="${done ? 'open' : 'done'}">
+        <button class="button ${done ? 'secondary' : 'primary'}" type="submit">${e(done ? t('adminMarkOpen') : t('adminMarkDone'))}</button>
+      </form>
+    </section>
+    <p><a href="/admin/reports">${e(t('adminBackToList'))}</a></p>
+  </section>`;
+}
+
+function adminPages({ pages, lang = 'ja' }) {
+  const t = makeT(lang);
+  return `<section class="dashboard">
+    <p class="eyebrow">${e(t('adminEyebrow'))}</p>
+    <h1>${e(t('adminPages'))}</h1>
+    ${adminNav(lang)}
+    ${pages.length ? `<div class="table-wrap"><table><thead><tr><th>${e(t('adminThId'))}</th><th>${e(t('adminThPageName'))}</th><th>${e(t('adminThCreator'))}</th><th>${e(t('adminThCreated'))}</th><th>${e(t('supportCount'))}</th><th>${e(t('adminThSupportTotal'))}</th><th></th></tr></thead><tbody>
+      ${pages.map((page) => `<tr><td>${e(page.id)}</td><td><a href="/pages/${e(page.id)}">${e(page.name)}</a></td><td>${e(page.creator_name)}<br><span class="muted">${e(page.creator_email)}</span></td><td>${e(formatDate(page.created_at, lang))}</td><td>${num(page.support_count, lang)}</td><td>${formatYen(page.total_received, lang)}</td><td><a class="text-link danger-link" href="/admin/pages/${e(page.id)}/delete">${e(t('adminDeletePage'))}</a></td></tr>`).join('')}
+    </tbody></table></div>` : `<p class="muted">${e(t('noPages'))}</p>`}
+  </section>`;
+}
+
+function adminPageDeleteConfirm({ csrfToken, page, lang = 'ja' }) {
+  const t = makeT(lang);
+  const body = lang === 'en'
+    ? `“${e(page.name)}”${e(t('adminDeletePageBodySuffix'))}`
+    : `「${e(page.name)}」${e(t('adminDeletePageBodySuffix'))}`;
+  return `<section class="form-shell">
+    <p class="eyebrow">${e(t('adminEyebrow'))}</p>
+    <h1>${e(t('adminDeletePageTitle'))}</h1>
+    <p>${body}</p>
+    <p class="muted">${e(t('deleteNote'))}</p>
+    <form method="post" action="/admin/pages/${e(page.id)}/delete" class="stack-form">
+      ${csrfField(csrfToken)}
+      <button class="button danger wide" type="submit">${e(t('deleteButton'))}</button>
+    </form>
+    <p><a href="/admin/pages">${e(t('adminBackToList'))}</a></p>
+  </section>`;
+}
+
 function legalPage({ html }) {
   return `<article class="legal panel">${html}</article>`;
 }
@@ -505,4 +624,9 @@ module.exports = {
   legalPage,
   simplePage,
   statusLabel,
+  adminDashboard,
+  adminReports,
+  adminReportDetail,
+  adminPages,
+  adminPageDeleteConfirm,
 };
