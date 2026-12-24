@@ -7,6 +7,9 @@ const requestedMode = (process.env.PAYMENT_MODE || 'auto').toLowerCase();
 const secretKey = process.env.STRIPE_SECRET_KEY || '';
 const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY || '';
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || '';
+// 通常アカウント用とConnect用の2つのエンドポイントは署名シークレットが別になるため、
+// 両方を受けられるよう複数シークレットを許容する（2026-12-25、エンドポイントを2本登録したため）
+const webhookSecrets = [webhookSecret, process.env.STRIPE_WEBHOOK_SECRET_CONNECT || ''].filter(Boolean);
 
 if (!['auto', 'mock', 'stripe'].includes(requestedMode)) {
   throw new Error('PAYMENT_MODE must be auto, mock, or stripe.');
@@ -144,8 +147,16 @@ async function createTipCheckout({ req, support, page, creatorUser, checkoutToke
 
 function constructWebhookEvent(rawBody, signature) {
   if (!stripe) throw new Error('Stripeが設定されていません。');
-  if (!webhookSecret) throw new Error('STRIPE_WEBHOOK_SECRETが設定されていません。');
-  return stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
+  if (!webhookSecrets.length) throw new Error('STRIPE_WEBHOOK_SECRETが設定されていません。');
+  let lastError;
+  for (const secret of webhookSecrets) {
+    try {
+      return stripe.webhooks.constructEvent(rawBody, signature, secret);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 module.exports = {
