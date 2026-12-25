@@ -177,7 +177,7 @@ async function createTipCheckout({ req, support, page, creatorUser, checkoutToke
 
 // 月次振込バッチ: 保留明け・未返金の支援について、受け取り手ごとに
 // 「アプリ側の支払可能額 − 振込済み合計」と「Stripe側の利用可能残高」の小さい方を、
-// 最低振込額（¥3,000）以上の場合だけ銀行口座へ振り込む。
+// 最低振込額（¥10,000）以上の場合だけ銀行口座へ振り込む。
 async function runMonthlyPayouts() {
   if (!stripe) return [];
   const creators = query(

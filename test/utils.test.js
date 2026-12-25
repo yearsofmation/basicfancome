@@ -77,12 +77,15 @@ test('SNS links are restricted to the expected HTTPS hosts', () => {
 
 test('payout decision enforces the minimum payout amount', () => {
   const { decidePayoutAmount } = require('../src/utils');
-  // Below the ¥3,000 minimum: no payout (avoids Connect fixed fees).
+  // Below the ¥10,000 minimum: no payout. The minimum is set above the
+  // break-even point under every fee scenario (15% / 10% / 5%), including
+  // consumption tax on Stripe fees, so a payout can never lose money.
   assert.equal(decidePayoutAmount({ releasableAmount: 85, stripeAvailableAmount: 85 }), 0);
-  assert.equal(decidePayoutAmount({ releasableAmount: 2_999, stripeAvailableAmount: 2_999 }), 0);
+  assert.equal(decidePayoutAmount({ releasableAmount: 9_999, stripeAvailableAmount: 9_999 }), 0);
+  assert.equal(decidePayoutAmount({ releasableAmount: 3_000, stripeAvailableAmount: 3_000 }), 0);
   // At or above: pay the smaller of releasable and Stripe-available.
-  assert.equal(decidePayoutAmount({ releasableAmount: 3_000, stripeAvailableAmount: 3_000 }), 3_000);
-  assert.equal(decidePayoutAmount({ releasableAmount: 10_000, stripeAvailableAmount: 4_000 }), 4_000);
-  assert.equal(decidePayoutAmount({ releasableAmount: 4_000, stripeAvailableAmount: 10_000 }), 4_000);
+  assert.equal(decidePayoutAmount({ releasableAmount: 10_000, stripeAvailableAmount: 10_000 }), 10_000);
+  assert.equal(decidePayoutAmount({ releasableAmount: 20_000, stripeAvailableAmount: 14_000 }), 14_000);
+  assert.equal(decidePayoutAmount({ releasableAmount: 14_000, stripeAvailableAmount: 20_000 }), 14_000);
   assert.equal(decidePayoutAmount({ releasableAmount: -5, stripeAvailableAmount: 10_000 }), 0);
 });
