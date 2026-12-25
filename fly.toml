@@ -10,10 +10,10 @@ primary_region = "nrt" # 東京
   NODE_ENV = "production"
   PORT = "3000"
   DATABASE_PATH = "/data/basicfancome.sqlite"
-  # 独自ドメイン接続後に https://basicfancome.com へ変更する
-  APP_URL = "https://basicfancome.fly.dev"
-  # Stripe実キーを secrets に設定したら "stripe" へ変更する。それまではモック決済
-  PAYMENT_MODE = "mock"
+  # 独自ドメイン（www）接続済み 2026-12-25
+  APP_URL = "https://www.basicfancome.com"
+  # Stripe実キー（secrets設定済み）で本番決済 2026-12-25 切替
+  PAYMENT_MODE = "stripe"
   TRUST_PROXY = "1"
 
 # SQLiteを置く永続ボリューム。先に作成する:
