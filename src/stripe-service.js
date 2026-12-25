@@ -55,11 +55,21 @@ async function createConnectAccount(user) {
     syncAccount(existing);
     return existing;
   }
+  // 2026-12-25: 旧来の type:'express' 指定は新しいAPIバージョンで拒否される
+  // （platform が losses collector の場合に type フィールド使用不可）。
+  // controller 指定に移行: ダッシュボードは Express、要件収集は Stripe、
+  // 損失（支払い）は Stripe、Stripe手数料の負担者は application（プラットフォーム）。
+  // カード手数料はプラットフォーム負担という料金設計（手数料15%・カード約3.6%は運営負担）とも一致する。
   const account = await stripe.accounts.create({
-    type: 'express',
     country: 'JP',
     email: user.email,
     business_type: 'individual',
+    controller: {
+      stripe_dashboard: { type: 'express' },
+      requirement_collection: 'stripe',
+      losses: { payments: 'stripe' },
+      fees: { payer: 'application' },
+    },
     capabilities: {
       card_payments: { requested: true },
       transfers: { requested: true },
