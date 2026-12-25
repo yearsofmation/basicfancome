@@ -6,12 +6,12 @@ const { get, run } = require('./db');
 const requestedMode = (process.env.PAYMENT_MODE || 'auto').toLowerCase();
 // 2026-12-25: FlyのSecrets画面で誤って名前「Basicfancome」で登録された実キーを救済するため、
 // STRIPE_SECRET_KEY が無い場合だけ、その名前もフォールバックとして読む。
-const secretKey = process.env.STRIPE_SECRET_KEY || process.env.Basicfancome || '';
-const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY || '';
-const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || '';
+const secretKey = (process.env.STRIPE_SECRET_KEY || process.env.Basicfancome || '').trim();
+const publishableKey = (process.env.STRIPE_PUBLISHABLE_KEY || '').trim();
+const webhookSecret = (process.env.STRIPE_WEBHOOK_SECRET || '').trim();
 // 通常アカウント用とConnect用の2つのエンドポイントは署名シークレットが別になるため、
 // 両方を受けられるよう複数シークレットを許容する（2026-12-25、エンドポイントを2本登録したため）
-const webhookSecrets = [webhookSecret, process.env.STRIPE_WEBHOOK_SECRET_CONNECT || ''].filter(Boolean);
+const webhookSecrets = [webhookSecret, (process.env.STRIPE_WEBHOOK_SECRET_CONNECT || '').trim()].filter(Boolean);
 
 if (!['auto', 'mock', 'stripe'].includes(requestedMode)) {
   throw new Error('PAYMENT_MODE must be auto, mock, or stripe.');
