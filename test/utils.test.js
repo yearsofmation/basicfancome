@@ -74,3 +74,15 @@ test('SNS links are restricted to the expected HTTPS hosts', () => {
   assert.throws(() => parseLinks({ link_x: 'https://example.com/example' }));
   assert.throws(() => parseLinks({ link_youtube: 'http://youtube.com/@example' }));
 });
+
+test('payout decision enforces the minimum payout amount', () => {
+  const { decidePayoutAmount } = require('../src/utils');
+  // Below the ¥3,000 minimum: no payout (avoids Connect fixed fees).
+  assert.equal(decidePayoutAmount({ releasableAmount: 85, stripeAvailableAmount: 85 }), 0);
+  assert.equal(decidePayoutAmount({ releasableAmount: 2_999, stripeAvailableAmount: 2_999 }), 0);
+  // At or above: pay the smaller of releasable and Stripe-available.
+  assert.equal(decidePayoutAmount({ releasableAmount: 3_000, stripeAvailableAmount: 3_000 }), 3_000);
+  assert.equal(decidePayoutAmount({ releasableAmount: 10_000, stripeAvailableAmount: 4_000 }), 4_000);
+  assert.equal(decidePayoutAmount({ releasableAmount: 4_000, stripeAvailableAmount: 10_000 }), 4_000);
+  assert.equal(decidePayoutAmount({ releasableAmount: -5, stripeAvailableAmount: 10_000 }), 0);
+});

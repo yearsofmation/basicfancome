@@ -949,7 +949,26 @@ app.get('/admin', requireAdmin, (req, res) => {
      WHERE supports.payment_mode = '${currentPaymentMode}'
      ORDER BY supports.id DESC LIMIT 50`,
   );
-  return render(req, res, '運営管理', views.adminDashboard({ stats, recentSupports, lang: req.lang }));
+  const recentPayouts = query(
+    `SELECT payouts.*, users.display_name, users.email FROM payouts
+     JOIN users ON users.id = payouts.user_id
+     ORDER BY payouts.id DESC LIMIT 20`,
+  );
+  const payoutRun = req.query.payouts === 'done'
+    ? { paidCount: Number(req.query.count || 0), paidTotal: Number(req.query.total || 0) }
+    : null;
+  return render(req, res, '運営管理', views.adminDashboard({ stats, recentSupports, recentPayouts, csrfToken: req.csrfToken, payoutRun, lang: req.lang }));
+});
+
+app.post('/admin/payouts/run', requireCsrf, requireAdmin, async (req, res, next) => {
+  try {
+    const results = await stripeService.runMonthlyPayouts();
+    const paid = results.filter((r) => r.amount > 0);
+    const total = paid.reduce((sum, r) => sum + r.amount, 0);
+    return res.redirect(303, `/admin?payouts=done&count=${paid.length}&total=${total}`);
+  } catch (error) {
+    return next(error);
+  }
 });
 
 app.get('/admin/reports', requireAdmin, (req, res) => {

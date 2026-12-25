@@ -1,7 +1,8 @@
 'use strict';
 
 const Stripe = require('stripe');
-const { get, run } = require('./db');
+const { get, run, query } = require('./db');
+const { decidePayoutAmount } = require('./utils');
 
 const requestedMode = (process.env.PAYMENT_MODE || 'auto').toLowerCase();
 // 2026-12-25: FlyのSecrets画面で誤って名前「Basicfancome」で登録された実キーを救済するため、
@@ -53,6 +54,16 @@ async function createConnectAccount(user) {
   if (user.stripe_account_id) {
     const existing = await stripe.accounts.retrieve(user.stripe_account_id);
     syncAccount(existing);
+    // 既存口座も手動振込スケジュールへ寄せる（固定費対策。失敗しても連携自体は止めない）。
+    if (existing.settings?.payouts?.schedule?.interval !== 'manual') {
+      try {
+        await stripe.accounts.update(existing.id, {
+          settings: { payouts: { schedule: { interval: 'manual' } } },
+        });
+      } catch (error) {
+        console.error('payout schedule migration failed', existing.id, error.message);
+      }
+    }
     return existing;
   }
   // 2026-12-25: 旧来の type:'express' 指定は新しいAPIバージョンで拒否される
@@ -73,6 +84,13 @@ async function createConnectAccount(user) {
     capabilities: {
       card_payments: { requested: true },
       transfers: { requested: true },
+    },
+    // 振込は自動にせず手動スケジュールにする。支払いは運営の月次バッチ
+    // （runMonthlyPayouts）が最低振込額以上のときだけ実行する。
+    // Stripe Connectの固定費（アクティブ口座¥200/月・振込¥250/回）で
+    // 少額振込が赤字になるのを防ぐため（2026-12-25）。
+    settings: {
+      payouts: { schedule: { interval: 'manual' } },
     },
     metadata: { basicfancome_user_id: String(user.id) },
   });
@@ -157,6 +175,63 @@ async function createTipCheckout({ req, support, page, creatorUser, checkoutToke
   return session;
 }
 
+// 月次振込バッチ: 保留明け・未返金の支援について、受け取り手ごとに
+// 「アプリ側の支払可能額 − 振込済み合計」と「Stripe側の利用可能残高」の小さい方を、
+// 最低振込額（¥3,000）以上の場合だけ銀行口座へ振り込む。
+async function runMonthlyPayouts() {
+  if (!stripe) return [];
+  const creators = query(
+    `SELECT * FROM users
+     WHERE stripe_account_id IS NOT NULL AND stripe_payouts_enabled = 1`,
+  );
+  const results = [];
+  for (const creator of creators) {
+    try {
+      const releasable = get(
+        `SELECT COALESCE(SUM(supports.creator_amount), 0) AS total
+         FROM supports JOIN pages ON pages.id = supports.page_id
+         WHERE pages.user_id = ?
+           AND supports.status = 'confirmed'
+           AND supports.payment_mode = 'stripe'
+           AND supports.available_at IS NOT NULL
+           AND supports.available_at <= CURRENT_TIMESTAMP`,
+        creator.id,
+      ).total;
+      const alreadyPaid = get(
+        'SELECT COALESCE(SUM(amount), 0) AS total FROM payouts WHERE user_id = ?',
+        creator.id,
+      ).total;
+      const balance = await stripe.balance.retrieve({ stripeAccount: creator.stripe_account_id });
+      const available = (balance.available || [])
+        .filter((entry) => entry.currency === 'jpy')
+        .reduce((sum, entry) => sum + entry.amount, 0);
+      const amount = decidePayoutAmount({
+        releasableAmount: releasable - alreadyPaid,
+        stripeAvailableAmount: available,
+      });
+      if (!amount) {
+        results.push({ userId: creator.id, amount: 0 });
+        continue;
+      }
+      const payout = await stripe.payouts.create(
+        { amount, currency: 'jpy' },
+        { stripeAccount: creator.stripe_account_id },
+      );
+      run(
+        'INSERT INTO payouts (user_id, stripe_account_id, stripe_payout_id, amount) VALUES (?, ?, ?, ?)',
+        creator.id,
+        creator.stripe_account_id,
+        payout.id,
+        amount,
+      );
+      results.push({ userId: creator.id, amount, payoutId: payout.id });
+    } catch (error) {
+      results.push({ userId: creator.id, amount: 0, error: error.message });
+    }
+  }
+  return results;
+}
+
 function constructWebhookEvent(rawBody, signature) {
   if (!stripe) throw new Error('Stripeが設定されていません。');
   if (!webhookSecrets.length) throw new Error('STRIPE_WEBHOOK_SECRETが設定されていません。');
@@ -205,5 +280,6 @@ module.exports = {
   refreshConnectAccount,
   createExpressDashboardLink,
   createTipCheckout,
+  runMonthlyPayouts,
   constructWebhookEvent,
 };

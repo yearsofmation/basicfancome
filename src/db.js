@@ -86,6 +86,16 @@ CREATE TABLE IF NOT EXISTS supports (
 CREATE INDEX IF NOT EXISTS idx_supports_page_status ON supports(page_id, status, id DESC);
 CREATE INDEX IF NOT EXISTS idx_supports_session ON supports(stripe_checkout_session_id);
 
+CREATE TABLE IF NOT EXISTS payouts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stripe_account_id TEXT NOT NULL,
+  stripe_payout_id TEXT UNIQUE,
+  amount INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_payouts_user ON payouts(user_id, id DESC);
+
 CREATE TABLE IF NOT EXISTS webhook_events (
   event_id TEXT PRIMARY KEY,
   event_type TEXT NOT NULL,

@@ -36,6 +36,19 @@ const HOLD_DAYS = 3;
 const LARGE_AMOUNT_THRESHOLD = 50_000;
 const LARGE_HOLD_DAYS = 14;
 
+// 破産リスク対策（2026-12-25、ユーザー指示「破産させるような仕組みは組まない」）:
+// Stripe Connectは「振込があった月のアクティブ口座 ¥200/月」「振込1回 ¥250+0.25%」の
+// 固定費がかかる。少額の振込を頻発させると手数料だけで赤字になるため、
+// 振込は月1回に集約し、支払可能額がこの金額未満なら振り込まず翌月へ繰り越す。
+const MIN_PAYOUT_AMOUNT = 3_000;
+
+// 振込額の決定：アプリ側の支払可能額（保留明け・未返金）とStripe側の利用可能残高の小さい方。
+// 最低振込額に満たなければ 0（振込しない）。
+function decidePayoutAmount({ releasableAmount = 0, stripeAvailableAmount = 0, minPayout = MIN_PAYOUT_AMOUNT } = {}) {
+  const amount = Math.min(Math.max(0, Math.floor(releasableAmount)), Math.max(0, Math.floor(stripeAvailableAmount)));
+  return amount >= minPayout ? amount : 0;
+}
+
 function holdDaysFor(amount) {
   return amount >= LARGE_AMOUNT_THRESHOLD ? LARGE_HOLD_DAYS : HOLD_DAYS;
 }
@@ -222,6 +235,8 @@ module.exports = {
   LARGE_AMOUNT_THRESHOLD,
   LARGE_HOLD_DAYS,
   holdDaysFor,
+  MIN_PAYOUT_AMOUNT,
+  decidePayoutAmount,
   CONFIRM_CHECKBOX_THRESHOLD,
   AMOUNT_REENTRY_THRESHOLD,
   requiresConfirmCheckbox,

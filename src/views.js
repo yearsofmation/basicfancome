@@ -379,6 +379,7 @@ function dashboard({ user, pages, supports, totals, csrfToken, lang = 'ja' }) {
       <div><dt>${e(t('holding'))}</dt><dd>${formatYen(totals.holding_amount, lang)}</dd></div>
       <div><dt>${e(t('available'))}</dt><dd>${formatYen(totals.available_amount, lang)}</dd></div>
     </dl>
+    <p class="muted">${e(t('payoutNote'))}</p>
 
     <section>
       <h2>${e(t('myPages'))}</h2>
@@ -497,7 +498,7 @@ function adminNav(lang = 'ja') {
   </nav>`;
 }
 
-function adminDashboard({ stats, recentSupports, lang = 'ja' }) {
+function adminDashboard({ stats, recentSupports, recentPayouts = [], csrfToken = '', payoutRun = null, lang = 'ja' }) {
   const t = makeT(lang);
   return `<section class="dashboard">
     <p class="eyebrow">${e(t('adminEyebrow'))}</p>
@@ -510,6 +511,15 @@ function adminDashboard({ stats, recentSupports, lang = 'ja' }) {
       <div><dt>${e(t('adminStatTotal'))}</dt><dd>${formatYen(stats.total_amount, lang)}</dd></div>
       <div><dt>${e(t('adminStatOpenReports'))}</dt><dd>${num(stats.open_report_count, lang)}</dd></div>
     </dl>
+    <section class="panel">
+      <h2>${e(t('adminPayoutTitle'))}</h2>
+      <p class="muted">${e(t('adminPayoutNote'))}</p>
+      ${payoutRun ? `<p class="notice">${e(t('adminPayoutRunDone'))} ${payoutRun.paidCount} / ${formatYen(payoutRun.paidTotal, lang)}</p>` : ''}
+      <form method="post" action="/admin/payouts/run">${csrfField(csrfToken)}<button class="button primary" type="submit">${e(t('adminPayoutRunButton'))}</button></form>
+      ${recentPayouts.length ? `<div class="table-wrap"><table><thead><tr><th>${e(t('thDate'))}</th><th>${e(t('adminPayoutThUser'))}</th><th>${e(t('thAmount'))}</th></tr></thead><tbody>
+        ${recentPayouts.map((p) => `<tr><td>${e(formatDate(p.created_at, lang))}</td><td>${e(p.display_name || p.email || '')}</td><td>${formatYen(p.amount, lang)}</td></tr>`).join('')}
+      </tbody></table></div>` : `<p class="muted">${e(t('adminPayoutEmpty'))}</p>`}
+    </section>
     <section class="panel">
       <h2>${e(t('adminRecentSupports'))}</h2>
       ${recentSupports.length ? `<div class="table-wrap"><table><thead><tr><th>${e(t('thDate'))}</th><th>${e(t('thPage'))}</th><th>${e(t('thSupporter'))}</th><th>${e(t('thAmount'))}</th><th>${e(t('thStatus'))}</th></tr></thead><tbody>
