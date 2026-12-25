@@ -20,11 +20,11 @@ test('fee split is 85 percent creator and 15 percent platform', () => {
   assert.deepEqual(splitFee(101), { feeAmount: 15, creatorAmount: 86 });
 });
 
-test('amount accepts only integers from 100 to 1,000,000 yen', () => {
+test('amount accepts only integers from 100 to 100,000 yen', () => {
   assert.equal(validateAmount('100'), 100);
-  assert.equal(validateAmount('1000000'), 1_000_000);
+  assert.equal(validateAmount('100000'), 100_000);
   assert.throws(() => validateAmount('99'));
-  assert.throws(() => validateAmount('1000001'));
+  assert.throws(() => validateAmount('100001'));
   assert.throws(() => validateAmount('100.5'));
 });
 
@@ -54,7 +54,6 @@ test('support confirmation guard enforces checkbox and re-entry on the server si
   assert.throws(() => validateSupportConfirmation(100_000, { amountConfirmed: true, reenteredAmount: '99999' }), /一致しません/);
   assert.throws(() => validateSupportConfirmation(100_000, { amountConfirmed: true, reenteredAmount: 'abc' }), /一致しません/);
   assert.doesNotThrow(() => validateSupportConfirmation(100_000, { amountConfirmed: true, reenteredAmount: '100000' }));
-  assert.doesNotThrow(() => validateSupportConfirmation(1_000_000, { amountConfirmed: true, reenteredAmount: 1_000_000 }));
 });
 
 test('report categories include mistaken tips', () => {

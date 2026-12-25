@@ -29,8 +29,8 @@ test('server messages translate only in English mode', () => {
   assert.equal(translateMessage('en', 'ログインしました。'), 'You are logged in.');
   assert.equal(translateMessage('ja', 'ログインしました。'), 'ログインしました。');
   assert.equal(
-    translateMessage('en', '金額は¥100から¥1,000,000の整数で入力してください。'),
-    'Please enter a whole amount between ¥100 and ¥1,000,000.',
+    translateMessage('en', '金額は¥100から¥100,000の整数で入力してください。'),
+    'Please enter a whole amount between ¥100 and ¥100,000.',
   );
   // User-generated content passes through untouched.
   assert.equal(translateMessage('en', '猫のページ'), '猫のページ');

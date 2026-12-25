@@ -205,7 +205,7 @@ function publicPage({ page, posts, recentSupports, supportMessages = [], user, i
     : paymentReady
       ? `<form class="support-form" method="post" action="/pages/${e(page.id)}/support">
           ${csrfField(csrfToken)}
-          <label>${e(t('supportAmount'))}<input id="support-amount" name="amount" type="number" min="100" max="1000000" step="1" required placeholder="${e(t('amountPlaceholder'))}"></label>
+          <label>${e(t('supportAmount'))}<input id="support-amount" name="amount" type="number" min="100" max="100000" step="1" required placeholder="${e(t('amountPlaceholder'))}"></label>
           <div class="quick-amounts" aria-label="${e(t('quickAmountsLabel'))}">
             ${[500, 1000, 3000, 5000, 10000].map((amount) => `<button type="button" data-amount="${amount}">¥${amount.toLocaleString(lang === 'en' ? 'en-US' : 'ja-JP')}</button>`).join('')}
           </div>
@@ -222,7 +222,7 @@ function publicPage({ page, posts, recentSupports, supportMessages = [], user, i
               <p class="fine-print">${e(t('confirmCheckboxNote'))}</p>
             </div>
             <div id="confirm-reentry-row" hidden>
-              <label>${e(t('amountReentryLabel'))}<input id="amount-reentry" name="amountReentry" type="number" min="100" max="1000000" step="1" inputmode="numeric" data-mismatch-message="${e(t('amountReentryMismatch'))}"></label>
+              <label>${e(t('amountReentryLabel'))}<input id="amount-reentry" name="amountReentry" type="number" min="100" max="100000" step="1" inputmode="numeric" data-mismatch-message="${e(t('amountReentryMismatch'))}"></label>
               <p class="fine-print">${e(t('amountReentryNote'))}</p>
             </div>
           </div>
