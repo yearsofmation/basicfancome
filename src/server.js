@@ -487,6 +487,8 @@ app.get('/lang/:lang', (req, res) => {
 app.get('/healthz', (req, res) => res.json({
   ok: true,
   paymentMode: stripeService.paymentMode,
+  stripeKeyMode: stripeService.stripeKeyMode,
+  secretKeyConfigured: stripeService.secretKeyConfigured,
   publishableKeyConfigured: stripeService.publishableKeyConfigured,
   webhookConfigured: stripeService.webhookConfigured,
 }));

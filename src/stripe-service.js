@@ -4,7 +4,9 @@ const Stripe = require('stripe');
 const { get, run } = require('./db');
 
 const requestedMode = (process.env.PAYMENT_MODE || 'auto').toLowerCase();
-const secretKey = process.env.STRIPE_SECRET_KEY || '';
+// 2026-12-25: FlyのSecrets画面で誤って名前「Basicfancome」で登録された実キーを救済するため、
+// STRIPE_SECRET_KEY が無い場合だけ、その名前もフォールバックとして読む。
+const secretKey = process.env.STRIPE_SECRET_KEY || process.env.Basicfancome || '';
 const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY || '';
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || '';
 // 通常アカウント用とConnect用の2つのエンドポイントは署名シークレットが別になるため、
@@ -162,6 +164,7 @@ function constructWebhookEvent(rawBody, signature) {
 module.exports = {
   paymentMode,
   stripeKeyMode,
+  secretKeyConfigured: Boolean(secretKey),
   stripe,
   publishableKeyConfigured: Boolean(publishableKey),
   webhookConfigured: Boolean(webhookSecret),
