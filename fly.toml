@@ -13,7 +13,7 @@ primary_region = "nrt" # 東京
   # 独自ドメイン（www）接続済み 2026-12-25
   APP_URL = "https://www.basicfancome.com"
   # Stripe実キー（secrets設定済み）で本番決済 2026-12-25 切替
-  PAYMENT_MODE = "stripe"
+  PAYMENT_MODE = "mock"
   TRUST_PROXY = "1"
 
 # SQLiteを置く永続ボリューム。先に作成する:
