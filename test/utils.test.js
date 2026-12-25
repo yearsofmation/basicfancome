@@ -14,10 +14,10 @@ const {
   parseLinks,
 } = require('../src/utils');
 
-test('fee split is 90 percent creator and 10 percent platform', () => {
-  assert.deepEqual(splitFee(1000), { feeAmount: 100, creatorAmount: 900 });
-  assert.deepEqual(splitFee(100), { feeAmount: 10, creatorAmount: 90 });
-  assert.deepEqual(splitFee(101), { feeAmount: 10, creatorAmount: 91 });
+test('fee split is 90 percent creator, 6.4 percent platform, 3.6 percent Stripe', () => {
+  assert.deepEqual(splitFee(1000), { feeAmount: 64, stripeFeeAmount: 36, creatorAmount: 900 });
+  assert.deepEqual(splitFee(100), { feeAmount: 6, stripeFeeAmount: 4, creatorAmount: 90 });
+  assert.deepEqual(splitFee(101), { feeAmount: 6, stripeFeeAmount: 4, creatorAmount: 91 });
 });
 
 test('amount accepts only integers from 100 to 100,000 yen', () => {

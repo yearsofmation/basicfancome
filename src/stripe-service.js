@@ -70,7 +70,9 @@ async function createConnectAccount(user) {
   // （platform が losses collector の場合に type フィールド使用不可）。
   // controller 指定に移行: ダッシュボードは Express、要件収集は Stripe、
   // 損失（支払い）は Stripe、Stripe手数料の負担者は application（プラットフォーム）。
-  // カード手数料はプラットフォーム負担という料金設計（手数料10%・カード約3.6%は運営負担）とも一致する。
+  // 方式B（2026-12-25）: fees.payer='account' にし、決済手数料・紛争手数料は
+  // Stripeが受け取り手側から徴収する（運営が紛争手数料¥1,500/件やConnect固定費を
+  // 被らない構成）。運営手数料は application_fee 6.4%、受け取り手の手元は90%。
   const account = await stripe.accounts.create({
     country: 'JP',
     email: user.email,
@@ -79,7 +81,7 @@ async function createConnectAccount(user) {
       stripe_dashboard: { type: 'express' },
       requirement_collection: 'stripe',
       losses: { payments: 'stripe' },
-      fees: { payer: 'application' },
+      fees: { payer: 'account' },
     },
     capabilities: {
       card_payments: { requested: true },

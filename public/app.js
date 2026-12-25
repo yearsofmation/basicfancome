@@ -13,10 +13,13 @@ function updateBreakdown() {
   if (!input) return;
   const amount = Number(input.value || 0);
   const valid = Number.isInteger(amount) && amount >= 100 && amount <= 1_000_000;
-  const fee = valid ? Math.round(amount * 0.15) : 0;
-  const share = valid ? amount - fee : 0;
+  const fee = valid ? Math.round(amount * 0.064) : 0;
+  const stripeFee = valid ? Math.round(amount * 0.036) : 0;
+  const share = valid ? amount - fee - stripeFee : 0;
   const shareEl = document.querySelector('#creator-share');
   const feeEl = document.querySelector('#platform-fee');
+  const stripeFeeEl = document.querySelector('#stripe-fee');
+  if (stripeFeeEl) stripeFeeEl.textContent = yen(stripeFee);
   if (shareEl) shareEl.textContent = yen(share);
   if (feeEl) feeEl.textContent = yen(fee);
   updateConfirmGuards(valid ? amount : 0);

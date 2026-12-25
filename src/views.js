@@ -212,6 +212,7 @@ function publicPage({ page, posts, recentSupports, supportMessages = [], user, i
           <dl class="breakdown">
             <div><dt>${e(t('toCreator'))}</dt><dd id="creator-share">¥0</dd></div>
             <div><dt>${e(t('platformFee'))}</dt><dd id="platform-fee">¥0</dd></div>
+            <div><dt>${e(t('stripeFee'))}</dt><dd id="stripe-fee">¥0</dd></div>
           </dl>
           <div class="support-confirm">
             <h3>${e(t('supportConfirmTitle'))}</h3>
@@ -438,6 +439,7 @@ function mockCheckout({ support, page, token, csrfToken, lang = 'ja' }) {
     <dl class="breakdown">
       <div><dt>${e(t('toCreator'))}</dt><dd>${formatYen(support.creator_amount, lang)}</dd></div>
       <div><dt>${e(t('platformFee'))}</dt><dd>${formatYen(support.fee_amount, lang)}</dd></div>
+      ${(support.amount - support.fee_amount - support.creator_amount) > 0 ? `<div><dt>${e(t('stripeFee'))}</dt><dd>${formatYen(support.amount - support.fee_amount - support.creator_amount, lang)}</dd></div>` : ''}
     </dl>
     <p class="notice">${e(t('mockNotice'))}</p>
     <form method="post" action="/mock-checkout/${e(support.id)}/complete">
@@ -475,6 +477,7 @@ function supportStatus({ support, page, lang = 'ja' }) {
     <dl class="breakdown">
       <div><dt>${e(t('toCreator'))}</dt><dd>${formatYen(support.creator_amount, lang)}</dd></div>
       <div><dt>${e(t('platformFee'))}</dt><dd>${formatYen(support.fee_amount, lang)}</dd></div>
+      ${(support.amount - support.fee_amount - support.creator_amount) > 0 ? `<div><dt>${e(t('stripeFee'))}</dt><dd>${formatYen(support.amount - support.fee_amount - support.creator_amount, lang)}</dd></div>` : ''}
       <div><dt>${e(t('thStatusLabel'))}</dt><dd>${e(statusLabel(support, lang))}</dd></div>
     </dl>
     <p>${e(detail)}</p>

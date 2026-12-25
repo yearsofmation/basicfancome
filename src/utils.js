@@ -31,7 +31,11 @@ const SNS_SERVICES = [
 
 const MIN_AMOUNT = 100;
 const MAX_AMOUNT = 100_000;
-const FEE_RATE = 0.10;
+// 方式B（2026-12-25）: 手数料の徴収をStripe側に寄せ、運営手数料は 6.4%。
+// 決済手数料 3.6% はStripeが受け取り手側から徴収する。受け取り手の手元は
+// 90% で不変。紛争手数料（1件¥1,500）も受け取り手負担になる構成。
+const FEE_RATE = 0.064;
+const STRIPE_FEE_RATE = 0.036;
 const HOLD_DAYS = 3;
 const LARGE_AMOUNT_THRESHOLD = 50_000;
 const LARGE_HOLD_DAYS = 14;
@@ -82,7 +86,8 @@ function validateSupportConfirmation(amount, { amountConfirmed = false, reentere
 
 function splitFee(amount) {
   const feeAmount = Math.round(amount * FEE_RATE);
-  return { feeAmount, creatorAmount: amount - feeAmount };
+  const stripeFeeAmount = Math.round(amount * STRIPE_FEE_RATE);
+  return { feeAmount, stripeFeeAmount, creatorAmount: amount - feeAmount - stripeFeeAmount };
 }
 
 function validateAmount(value) {
