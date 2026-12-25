@@ -161,10 +161,30 @@ function constructWebhookEvent(rawBody, signature) {
   throw lastError;
 }
 
+// 診断用: Stripe関連の環境変数について「名前」と「値の種類（接頭辞の分類）」だけを返す。
+// 値そのものは絶対に返さない。どの名前でどの種類のキーが入っているかを切り分けるため。
+function classifySecretValue(v) {
+  const s = String(v || '').trim();
+  if (!s) return 'empty';
+  if (s.startsWith('rk_live_')) return 'rk_live';
+  if (s.startsWith('sk_live_')) return 'sk_live';
+  if (s.startsWith('pk_live_')) return 'pk_live';
+  if (s.startsWith('rk_test_')) return 'rk_test';
+  if (s.startsWith('sk_test_')) return 'sk_test';
+  if (s.startsWith('pk_test_')) return 'pk_test';
+  if (s.startsWith('whsec_')) return 'whsec';
+  return 'other';
+}
+const envKeyReport = Object.keys(process.env)
+  .filter((k) => /STRIPE|BASICFANCOME/i.test(k))
+  .sort()
+  .map((k) => ({ name: k, kind: classifySecretValue(process.env[k]) }));
+
 module.exports = {
   paymentMode,
   stripeKeyMode,
   secretKeyConfigured: Boolean(secretKey),
+  envKeyReport,
   stripe,
   publishableKeyConfigured: Boolean(publishableKey),
   webhookConfigured: Boolean(webhookSecret),

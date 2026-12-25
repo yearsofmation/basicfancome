@@ -489,6 +489,7 @@ app.get('/healthz', (req, res) => res.json({
   paymentMode: stripeService.paymentMode,
   stripeKeyMode: stripeService.stripeKeyMode,
   secretKeyConfigured: stripeService.secretKeyConfigured,
+  envKeyReport: stripeService.envKeyReport,
   publishableKeyConfigured: stripeService.publishableKeyConfigured,
   webhookConfigured: stripeService.webhookConfigured,
 }));
