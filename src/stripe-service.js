@@ -22,7 +22,7 @@ if (requestedMode === 'stripe' && !secretKey) {
 
 const paymentMode = requestedMode === 'mock' || (requestedMode === 'auto' && !secretKey) ? 'mock' : 'stripe';
 const stripe = paymentMode === 'stripe' ? new Stripe(secretKey) : null;
-const stripeKeyMode = secretKey.startsWith('sk_test_') ? 'test' : secretKey.startsWith('sk_live_') ? 'live' : paymentMode === 'mock' ? 'mock' : 'unknown';
+const stripeKeyMode = (secretKey.startsWith('sk_test_') || secretKey.startsWith('rk_test_')) ? 'test' : (secretKey.startsWith('sk_live_') || secretKey.startsWith('rk_live_')) ? 'live' : paymentMode === 'mock' ? 'mock' : 'unknown';
 
 function appUrl(req) {
   const configured = (process.env.APP_URL || '').replace(/\/$/, '');
