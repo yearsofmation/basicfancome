@@ -18,7 +18,7 @@ These Terms of Service (the "Terms") set out the conditions for using the tippin
 
 1. The Service provides a place where Supporters can send an amount of their choosing to a Page Creator's Page, in the form of a gift.
 2. Tips are one-off only. No subscription (recurring billing) mechanism is provided.
-3. The Tip Amount is decided by the Supporter, between ¥100 and ¥1,000,000 per Tip. Page Creators cannot set the price or amount of a Tip.
+3. The Tip Amount is decided by the Supporter, between ¥100 and ¥100,000 per Tip. Page Creators cannot set the price or amount of a Tip.
 4. A Tip on the Service is a gift. It is not the sale of goods or the provision of services.
 
 ## Article 3 (Nothing Promised in Return)
@@ -43,9 +43,10 @@ These Terms of Service (the "Terms") set out the conditions for using the tippin
 
 ## Article 6 (Fees)
 
-1. Of each Tip Amount, 15% is received by the Operator as the Service fee, and the remaining 85% goes to the Page Creator.
-2. Credit card processing fees are borne by the Operator out of its fee (no additional processing fee is charged to Supporters or Page Creators).
+1. Of each Tip Amount, 6.4% is received by the Operator as the Service fee and 3.6% is received by Stripe as the payment processing fee. The remaining 90% goes to the Page Creator.
+2. The payment processing fee is received by Stripe out of the Tip Amount as stated in paragraph 1; no additional processing fee is charged to Supporters.
 3. The breakdown of the Tip Amount, the fee, and the amount going to the Page Creator is shown on the Tip screen.
+4. Fractions of a yen arising in fee calculations are rounded to the nearest yen, so the amount a Page Creator receives may differ from exactly 90% of the Tip Amount by a few yen.
 
 ## Article 7 (Payments and the Flow of Funds)
 
@@ -56,18 +57,19 @@ These Terms of Service (the "Terms") set out the conditions for using the tippin
 
 ## Article 8 (Holding Period and Receipt)
 
-1. A Page Creator can receive a Tip Amount once 3 days have passed from the day the Tip was sent (the "Holding Period"). However, for a single Tip of 200,000 yen or more, the Holding Period is 14 days.
+1. A Page Creator can receive a Tip Amount once 3 days have passed from the day the Tip was sent (the "Holding Period"). However, for a single Tip of 50,000 yen or more, the Holding Period is 14 days.
 2. The Holding Period exists to detect misuse and to respond to payment cancellations such as chargebacks.
 3. If, during the Holding Period, suspected misuse or another problem with a Tip comes to light, the Operator may extend the Holding Period or take the measures in Article 12.
+4. After the Holding Period, Tip Amounts are paid out to the Page Creator's bank account in one monthly batch. A payout is made in a month when the total payable amount reaches ¥10,000 or more; smaller amounts carry over to the following months (this keeps per-payout processing fees from eating into small Tips). However, any amount that has been payable for more than 60 days is paid out in the next payout run regardless of its size.
 
 ## Article 9 (Refunds and Cancellations)
 
 1. A Tip is a gift and, as stated in Article 3, involves no consideration, so refunds for the Supporter's own reasons are, as a rule, not made. Supporters should check the amount carefully before sending a Tip.
-2. The preceding paragraph notwithstanding, for a mistaken Tip caused by an error in entering the amount or the like, if the Supporter reports it by the method the Operator prescribes within the Holding Period (Article 8) and the Operator recognizes it as a mistaken Tip, the Operator will cancel that Tip and refund the Supporter. The amount refunded will be the Tip amount less the payment processing fee (3.6% of the Tip amount). If only part of the amount was in error, the difference less the payment processing fee will be refunded. However, if misuse is suspected, the confirmation under Article 12 takes priority.
+2. The preceding paragraph notwithstanding, for a mistaken Tip caused by an error in entering the amount or the like, if the Supporter reports it by the method the Operator prescribes within the Holding Period (Article 8) and the Operator recognizes it as a mistaken Tip, the Operator will cancel that Tip and refund the Supporter. The amount refunded will be the Tip amount less the payment processing fee (3.6% of the Tip amount). If only part of the amount was in error, the difference less the payment processing fee will be refunded. However, in the case of a duplicate charge, a system fault, or any other cause on the Operator's side, the full amount is refunded without deducting the processing fee. If misuse is suspected, the confirmation under Article 12 takes priority.
 3. After the Holding Period has passed and the Page Creator has received the Tip Amount, refunds cannot, as a rule, be accommodated. Even in that case, the Operator may act as an intermediary by conveying the circumstances to the Page Creator and asking for their cooperation with a voluntary return.
 4. Paragraph 1 notwithstanding, this does not apply where a credit card was used fraudulently, where a person under 18 used the Service, or where cancellation is otherwise recognized as necessary under the law.
 5. If a chargeback (cancellation of payment by the credit card company) occurs, its handling takes place between the card company and the payer (the Supporter), and the Operator is not involved in that handling.
-6. If a Tip Amount already received must be returned because of a chargeback or similar event, the Page Creator must return that amount at the request of the Operator or Stripe, and it may be offset against Tip Amounts the Page Creator receives in the future.
+6. If a Tip Amount already received must be returned because of a chargeback or similar event, the Page Creator must return that amount at the request of the Operator or Stripe, and it may be offset against Tip Amounts the Page Creator receives in the future. The dispute fee charged by Stripe for a chargeback (¥1,500 per case) is borne by the Page Creator.
 
 ## Article 10 (Prohibited Conduct)
 

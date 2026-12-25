@@ -114,6 +114,18 @@ CREATE TABLE IF NOT EXISTS reports (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_reports_created ON reports(id DESC);
+
+CREATE TABLE IF NOT EXISTS disputes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  stripe_dispute_id TEXT NOT NULL UNIQUE,
+  support_id INTEGER REFERENCES supports(id) ON DELETE SET NULL,
+  stripe_charge_id TEXT,
+  amount INTEGER,
+  status TEXT NOT NULL DEFAULT 'open',
+  reason TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 `);
 
 // 既存DBへの移行：CREATE TABLE IF NOT EXISTS では既存テーブルに列が増えないため、
@@ -124,6 +136,9 @@ if (!supportColumnNames.includes('show_in_ranking')) {
 }
 
 // 運営管理画面の対応状況。既存の報告はすべて「未対応（open）」として扱う。
+if (!supportColumnNames.includes('refunded_amount')) {
+  db.exec('ALTER TABLE supports ADD COLUMN refunded_amount INTEGER');
+}
 const reportColumnNames = db.prepare('PRAGMA table_info(reports)').all().map((column) => column.name);
 if (!reportColumnNames.includes('status')) {
   db.exec("ALTER TABLE reports ADD COLUMN status TEXT NOT NULL DEFAULT 'open'");

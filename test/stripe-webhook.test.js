@@ -101,3 +101,49 @@ test('webhook confirmation keeps the nickname, message, and ranking opt-out stor
   assert.equal(saved.message, '応援メッセージです');
   assert.equal(saved.show_in_ranking, 0);
 });
+
+test('dispute events are recorded and a lost dispute marks the support refunded', () => {
+  const user = run(
+    `INSERT INTO users(email, password_hash, display_name, agreed_terms_at, adult_confirmed_at, stripe_account_id, stripe_charges_enabled)
+     VALUES ('webhook-dispute@example.com', 'unused', 'Dispute User', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'acct_test_dispute', 1)`,
+  );
+  const page = run(
+    `INSERT INTO pages(user_id, name, tagline, activity, bio, category)
+     VALUES (?, 'Dispute Page', 'test', 'testing', 'bio', 'その他')`,
+    Number(user.lastInsertRowid),
+  );
+  const support = run(
+    `INSERT INTO supports(page_id, supporter_name, supporter_key, amount, fee_amount, creator_amount, status, payment_mode, checkout_token_hash, stripe_charge_id, stripe_payment_intent_id, stripe_account_id)
+     VALUES (?, 'Supporter', 'anon:dispute', 5000, 320, 4500, 'confirmed', 'stripe', ?, 'ch_test_dispute', 'pi_test_dispute', 'acct_test_dispute')`,
+    Number(page.lastInsertRowid),
+    hashToken('checkout-token-dispute'),
+  );
+  const supportId = Number(support.lastInsertRowid);
+
+  handleStripeEvent({
+    id: 'evt_dispute_created',
+    type: 'charge.dispute.created',
+    data: {
+      object: {
+        id: 'dp_test_1',
+        charge: 'ch_test_dispute',
+        payment_intent: 'pi_test_dispute',
+        amount: 5000,
+        reason: 'fraudulent',
+        status: 'needs_response',
+      },
+    },
+  });
+  const dispute = get('SELECT * FROM disputes WHERE stripe_dispute_id = ?', 'dp_test_1');
+  assert.ok(dispute);
+  assert.equal(dispute.support_id, supportId);
+  assert.equal(dispute.status, 'open');
+
+  handleStripeEvent({
+    id: 'evt_dispute_closed',
+    type: 'charge.dispute.closed',
+    data: { object: { id: 'dp_test_1', status: 'lost' } },
+  });
+  assert.equal(get('SELECT status FROM disputes WHERE stripe_dispute_id = ?', 'dp_test_1').status, 'lost');
+  assert.equal(get('SELECT status FROM supports WHERE id = ?', supportId).status, 'refunded');
+});

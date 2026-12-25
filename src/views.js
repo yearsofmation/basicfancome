@@ -501,7 +501,7 @@ function adminNav(lang = 'ja') {
   </nav>`;
 }
 
-function adminDashboard({ stats, recentSupports, recentPayouts = [], csrfToken = '', payoutRun = null, lang = 'ja' }) {
+function adminDashboard({ stats, recentSupports, recentPayouts = [], disputes = [], csrfToken = '', payoutRun = null, lang = 'ja' }) {
   const t = makeT(lang);
   return `<section class="dashboard">
     <p class="eyebrow">${e(t('adminEyebrow'))}</p>
@@ -523,6 +523,12 @@ function adminDashboard({ stats, recentSupports, recentPayouts = [], csrfToken =
         ${recentPayouts.map((p) => `<tr><td>${e(formatDate(p.created_at, lang))}</td><td>${e(p.display_name || p.email || '')}</td><td>${formatYen(p.amount, lang)}</td></tr>`).join('')}
       </tbody></table></div>` : `<p class="muted">${e(t('adminPayoutEmpty'))}</p>`}
     </section>
+    ${disputes.length ? `<section class="panel">
+      <h2>${e(t('adminDisputesTitle'))}</h2>
+      <div class="table-wrap"><table><thead><tr><th>${e(t('thDate'))}</th><th>${e(t('adminThSupport'))}</th><th>${e(t('thAmount'))}</th><th>${e(t('thStatus'))}</th></tr></thead><tbody>
+        ${disputes.map((dispute) => `<tr><td>${e(formatDate(dispute.created_at, lang))}</td><td>${dispute.support_id ? `#${e(dispute.support_id)}` : '-'}</td><td>${formatYen(dispute.amount, lang)}</td><td>${e(dispute.status)}</td></tr>`).join('')}
+      </tbody></table></div>
+    </section>` : ''}
     <section class="panel">
       <h2>${e(t('adminRecentSupports'))}</h2>
       ${recentSupports.length ? `<div class="table-wrap"><table><thead><tr><th>${e(t('thDate'))}</th><th>${e(t('thPage'))}</th><th>${e(t('thSupporter'))}</th><th>${e(t('thAmount'))}</th><th>${e(t('thStatus'))}</th></tr></thead><tbody>
@@ -553,7 +559,7 @@ function adminReports({ reports, category = '', lang = 'ja' }) {
   </section>`;
 }
 
-function adminReportDetail({ report, csrfToken, lang = 'ja' }) {
+function adminReportDetail({ report, support = null, csrfToken, lang = 'ja' }) {
   const t = makeT(lang);
   const done = report.status === 'done';
   return `<section class="dashboard">
@@ -574,6 +580,14 @@ function adminReportDetail({ report, csrfToken, lang = 'ja' }) {
         ${report.support_id ? `<dt>${e(t('adminThSupport'))}</dt><dd>#${e(report.support_id)}</dd>` : ''}
         <dt>${e(t('adminThBody'))}</dt><dd class="preserve-lines">${e(report.body)}</dd>
       </dl>
+      ${support && support.payment_mode === 'stripe' && support.status === 'confirmed' ? `<form method="post" action="/admin/supports/${e(support.id)}/refund" class="spaced">
+        ${csrfField(csrfToken)}
+        <h3>${e(t('adminRefundTitle'))}</h3>
+        <p class="muted">${e(t('adminRefundNote'))}</p>
+        <label>${e(t('adminRefundAmount'))}<input type="number" name="amount" min="1" max="${e(support.amount)}" value="${Math.floor(support.amount * 0.964)}"></label>
+        <label><input type="checkbox" name="full_refund" value="1"> ${e(t('adminFullRefund'))}</label>
+        <button class="button danger" type="submit">${e(t('adminRefundSubmit'))}</button>
+      </form>` : ''}
       <form method="post" action="/admin/reports/${e(report.id)}/status" class="spaced">
         ${csrfField(csrfToken)}
         <input type="hidden" name="status" value="${done ? 'open' : 'done'}">

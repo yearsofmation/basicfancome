@@ -136,6 +136,10 @@ async function createTipCheckout({ req, support, page, creatorUser, checkoutToke
     {
       mode: 'payment',
       locale: 'ja',
+      // 10,000円以上は3Dセキュアを明示要求する（不正利用の紛争責任を発行会社へ移す）。
+      ...(support.amount >= 10000
+        ? { payment_method_options: { card: { request_three_d_secure: 'any' } } }
+        : {}),
       payment_method_types: ['card'],
       line_items: [
         {
@@ -180,6 +184,28 @@ async function createTipCheckout({ req, support, page, creatorUser, checkoutToke
 // 月次振込バッチ: 保留明け・未返金の支援について、受け取り手ごとに
 // 「アプリ側の支払可能額 − 振込済み合計」と「Stripe側の利用可能残高」の小さい方を、
 // 最低振込額（¥10,000）以上の場合だけ銀行口座へ振り込む。
+// 運営による返金（誤送金の取消し等）。refund_application_fee: true で運営手数料も
+// 受け取り手へ戻すため、返金で受け取り手が持ち出しになることはない（Claude/GPT監査 2026-12-25）。
+// 支援者が負担するのは Stripe が戻さない決済手数料 3.6% 相当のみ（規約第9条）。
+async function refundSupport({ support, refundAmount }) {
+  if (!stripe) throw new Error('Stripeが設定されていません。');
+  if (!support.stripe_charge_id) throw new Error('Stripeの決済IDが未記録のため、返金できません。');
+  const refund = await stripe.refunds.create(
+    {
+      charge: support.stripe_charge_id,
+      amount: refundAmount,
+      refund_application_fee: true,
+    },
+    { stripeAccount: support.stripe_account_id },
+  );
+  run(
+    `UPDATE supports SET status = 'refunded', refunded_amount = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+    refundAmount,
+    support.id,
+  );
+  return refund;
+}
+
 async function runMonthlyPayouts() {
   if (!stripe) return [];
   const creators = query(
@@ -196,9 +222,27 @@ async function runMonthlyPayouts() {
            AND supports.status = 'confirmed'
            AND supports.payment_mode = 'stripe'
            AND supports.available_at IS NOT NULL
-           AND supports.available_at <= CURRENT_TIMESTAMP`,
+           AND supports.available_at <= CURRENT_TIMESTAMP
+           AND NOT EXISTS (
+             SELECT 1 FROM disputes
+             WHERE disputes.support_id = supports.id AND disputes.status != 'won'
+           )`,
         creator.id,
       ).total;
+      const oldest = get(
+        `SELECT MIN(supports.available_at) AS oldest
+         FROM supports JOIN pages ON pages.id = supports.page_id
+         WHERE pages.user_id = ?
+           AND supports.status = 'confirmed'
+           AND supports.payment_mode = 'stripe'
+           AND supports.available_at IS NOT NULL
+           AND supports.available_at <= CURRENT_TIMESTAMP
+           AND NOT EXISTS (
+             SELECT 1 FROM disputes
+             WHERE disputes.support_id = supports.id AND disputes.status != 'won'
+           )`,
+        creator.id,
+      ).oldest;
       const alreadyPaid = get(
         'SELECT COALESCE(SUM(amount), 0) AS total FROM payouts WHERE user_id = ?',
         creator.id,
@@ -207,10 +251,19 @@ async function runMonthlyPayouts() {
       const available = (balance.available || [])
         .filter((entry) => entry.currency === 'jpy')
         .reduce((sum, entry) => sum + entry.amount, 0);
-      const amount = decidePayoutAmount({
+      let amount = decidePayoutAmount({
         releasableAmount: releasable - alreadyPaid,
         stripeAvailableAmount: available,
       });
+      // 60日超えスイープ：受け取り可能になってから60日を超えた残高は、最低額未満でも
+      // 振り込む（日本の決済慣行上、資金を90日超留め置かないための措置）。
+      if (!amount && releasable - alreadyPaid > 0 && oldest) {
+        const cutoff = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
+        const oldestDate = new Date(`${oldest.replace(' ', 'T')}Z`);
+        if (oldestDate <= cutoff) {
+          amount = Math.min(releasable - alreadyPaid, available);
+        }
+      }
       if (!amount) {
         results.push({ userId: creator.id, amount: 0 });
         continue;
@@ -283,5 +336,6 @@ module.exports = {
   createExpressDashboardLink,
   createTipCheckout,
   runMonthlyPayouts,
+  refundSupport,
   constructWebhookEvent,
 };

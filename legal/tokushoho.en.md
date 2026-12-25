@@ -28,13 +28,13 @@ Operation of a tipping platform where Supporters can send amounts of their choos
 
 ## Price (Tip Amount)
 
-An amount decided by the Supporter (between ¥100 and ¥1,000,000 per Tip).
+An amount decided by the Supporter (between ¥100 and ¥100,000 per Tip).
 
-* Page Creators do not set the amount. Each Tip Amount includes the Service's 15% fee; 85% goes to the Page Creator. Payment processing fees are borne by the Operator, so no additional fee is charged to Supporters.
+* Page Creators do not set the amount. Each Tip Amount includes the Service's 6.4% fee and the 3.6% payment processing fee; 90% goes to the Page Creator (rounding may shift this by a few yen). No additional fee is charged to Supporters.
 
 ## Timing of delivery (when a Tip takes effect)
 
-A Tip takes effect when the payment is completed. A Page Creator can receive a Tip Amount once 3 days have passed from the day the Tip was sent (a holding period for responding to misuse and payment cancellations). However, for a single Tip of 200,000 yen or more, the holding period is 14 days.
+A Tip takes effect when the payment is completed. A Page Creator can receive a Tip Amount once 3 days have passed from the day the Tip was sent (a holding period for responding to misuse and payment cancellations). However, for a single Tip of 50,000 yen or more, the holding period is 14 days.
 
 ## Payment method
 

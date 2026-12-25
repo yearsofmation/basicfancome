@@ -469,6 +469,42 @@ function handleStripeEvent(event) {
       }
       break;
     }
+    case 'charge.dispute.created': {
+      const support =
+        (object.charge ? get('SELECT * FROM supports WHERE stripe_charge_id = ?', object.charge) : null) ||
+        (object.payment_intent
+          ? get('SELECT * FROM supports WHERE stripe_payment_intent_id = ?', object.payment_intent)
+          : null);
+      run(
+        `INSERT INTO disputes (stripe_dispute_id, support_id, stripe_charge_id, amount, status, reason)
+         VALUES (?, ?, ?, ?, 'open', ?)
+         ON CONFLICT(stripe_dispute_id) DO NOTHING`,
+        object.id,
+        support ? support.id : null,
+        object.charge || null,
+        object.amount || null,
+        object.reason || null,
+      );
+      break;
+    }
+    case 'charge.dispute.closed': {
+      const finalStatus = object.status === 'won' ? 'won' : 'lost';
+      run(
+        `UPDATE disputes SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE stripe_dispute_id = ?`,
+        finalStatus,
+        object.id,
+      );
+      if (finalStatus === 'lost') {
+        const dispute = get('SELECT support_id FROM disputes WHERE stripe_dispute_id = ?', object.id);
+        if (dispute && dispute.support_id) {
+          run(
+            `UPDATE supports SET status = 'refunded', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'confirmed'`,
+            dispute.support_id,
+          );
+        }
+      }
+      break;
+    }
     case 'account.updated': {
       stripeService.syncAccount(object);
       break;
@@ -957,7 +993,8 @@ app.get('/admin', requireAdmin, (req, res) => {
   const payoutRun = req.query.payouts === 'done'
     ? { paidCount: Number(req.query.count || 0), paidTotal: Number(req.query.total || 0) }
     : null;
-  return render(req, res, '運営管理', views.adminDashboard({ stats, recentSupports, recentPayouts, csrfToken: req.csrfToken, payoutRun, lang: req.lang }));
+  const disputes = query('SELECT * FROM disputes ORDER BY id DESC LIMIT 20');
+  return render(req, res, '運営管理', views.adminDashboard({ stats, recentSupports, recentPayouts, disputes, csrfToken: req.csrfToken, payoutRun, lang: req.lang }));
 });
 
 app.post('/admin/payouts/run', requireCsrf, requireAdmin, async (req, res, next) => {
@@ -986,7 +1023,8 @@ app.get('/admin/reports/:id', requireAdmin, (req, res, next) => {
     error.status = 404;
     return next(error);
   }
-  return render(req, res, '報告の詳細', views.adminReportDetail({ report, csrfToken: req.csrfToken, lang: req.lang }));
+  const linkedSupport = report.support_id ? get('SELECT * FROM supports WHERE id = ?', report.support_id) : null;
+  return render(req, res, '報告の詳細', views.adminReportDetail({ report, support: linkedSupport, csrfToken: req.csrfToken, lang: req.lang }));
 });
 
 app.post('/admin/reports/:id/status', requireCsrf, requireAdmin, (req, res, next) => {
@@ -1001,6 +1039,31 @@ app.post('/admin/reports/:id/status', requireCsrf, requireAdmin, (req, res, next
     run('UPDATE reports SET status = ? WHERE id = ?', status, report.id);
     setFlash(res, '報告の状態を更新しました。');
     return res.redirect(`/admin/reports/${report.id}`);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.post('/admin/supports/:id/refund', requireCsrf, requireAdmin, async (req, res, next) => {
+  try {
+    const support = get('SELECT * FROM supports WHERE id = ?', Number(req.params.id));
+    if (!support) {
+      const error = new Error('支援が見つかりませんでした。');
+      error.status = 404;
+      throw error;
+    }
+    if (support.payment_mode !== 'stripe' || support.status !== 'confirmed') {
+      throw new Error('この支援は返金できる状態ではありません。');
+    }
+    const standardAmount = Math.floor(support.amount * 0.964);
+    let refundAmount = req.body.full_refund === '1' ? support.amount : standardAmount;
+    if (req.body.amount) {
+      const parsed = Number(req.body.amount);
+      if (Number.isInteger(parsed) && parsed >= 1 && parsed <= support.amount) refundAmount = parsed;
+    }
+    await stripeService.refundSupport({ support, refundAmount });
+    setFlash(res, `支援 #${support.id} に ${refundAmount.toLocaleString('ja-JP')} 円を返金しました。`);
+    return res.redirect('/admin');
   } catch (error) {
     return next(error);
   }
