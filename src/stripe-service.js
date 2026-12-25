@@ -70,7 +70,7 @@ async function createConnectAccount(user) {
   // （platform が losses collector の場合に type フィールド使用不可）。
   // controller 指定に移行: ダッシュボードは Express、要件収集は Stripe、
   // 損失（支払い）は Stripe、Stripe手数料の負担者は application（プラットフォーム）。
-  // カード手数料はプラットフォーム負担という料金設計（手数料15%・カード約3.6%は運営負担）とも一致する。
+  // カード手数料はプラットフォーム負担という料金設計（手数料10%・カード約3.6%は運営負担）とも一致する。
   const account = await stripe.accounts.create({
     country: 'JP',
     email: user.email,

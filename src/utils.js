@@ -31,7 +31,7 @@ const SNS_SERVICES = [
 
 const MIN_AMOUNT = 100;
 const MAX_AMOUNT = 100_000;
-const FEE_RATE = 0.15;
+const FEE_RATE = 0.10;
 const HOLD_DAYS = 3;
 const LARGE_AMOUNT_THRESHOLD = 50_000;
 const LARGE_HOLD_DAYS = 14;
